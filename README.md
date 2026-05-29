@@ -30,15 +30,22 @@ A full-stack clothing storefront built to fill the SWE I portfolio gaps recruite
 
 ## Run Locally
 
+Requirements:
+
+- Python 3.10 or newer for the FastAPI backend. Python 3.12 is recommended and is the version used for local verification.
+- Node.js 20 or newer for the Vite frontend.
+
 Start the backend:
 
 ```powershell
 cd backend
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload
 ```
+
+On macOS or Linux, use `python3.12 -m venv .venv` if your shell exposes Python 3.12 as `python3.12`.
 
 Start the frontend in another terminal:
 

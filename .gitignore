@@ -10,6 +10,7 @@ backend/.pip-cache/
 backend/pytest-cache-files-*/
 backend/tmp*/
 .venv/
+.venv*/
 venv/
 
 # Node
