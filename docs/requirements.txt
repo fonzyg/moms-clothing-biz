@@ -1,0 +1,2 @@
+# Documentation-only dependencies. Not required by the running application.
+reportlab==4.5.1

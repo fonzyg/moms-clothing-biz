@@ -4,17 +4,24 @@ We started with the `fonzyg/moms-clothing-biz` GitHub repository: a working demo
 
 The intended product became a simple Spanish clothing catalog: photos and descriptions, with size and price written in the description. Customers browse Mujer, Hombre, and Niños. There is no public checkout. The owner uses a separate, protected page to publish items and update the store profile.
 
+For a printable school or portfolio report with a source map, verification evidence,
+and a proposed Java/Spring Boot migration, see the [engineering case study](../docs/ENGINEERING-CASE-STUDY.md)
+and its [PDF](../output/pdf/luna-rose-engineering-case-study.pdf).
+
 ## The running system
 
 ```mermaid
 flowchart TD
-    Visitor[Customer or owner opens the domain] --> DNS[Cloudflare DNS finds the server address]
-    DNS --> Server[DigitalOcean Droplet]
-    Server --> Caddy[Caddy: HTTPS and owner login]
-    Caddy --> Web[Web container: Nginx serves the React application]
-    Caddy --> API[API container: Python and FastAPI]
-    API --> Data[Persistent volume: SQLite and uploaded photos]
-    Data --> Backup[Daily backup on the same server]
+    Browser[Customer or owner browser] -. DNS lookup .-> DNS[Cloudflare DNS]
+    DNS -. Server IP reply .-> Browser
+    Browser -->|Direct HTTPS connection| Caddy
+    subgraph Server[DigitalOcean Droplet]
+        Caddy[Caddy: HTTPS and owner login]
+        Caddy --> Web[Web container: Nginx serves React files]
+        Caddy --> API[API container: Python and FastAPI]
+        API --> Data[Persistent volume: SQLite and uploaded photos]
+        Data --> Backup[Daily backup on the same server]
+    end
 ```
 
 Cloudflare manages the domain registration and DNS. The DNS records were created as **DNS only**, so Cloudflare is not proxying website traffic in this setup. DigitalOcean hosts the computer running the website. They have different jobs.

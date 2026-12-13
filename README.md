@@ -8,6 +8,12 @@ be enabled later; it is disabled in the initial production setup.
 For the DigitalOcean Droplet, HTTPS, admin login, backups, and GitHub update
 instructions, see [the production deployment guide](deploy/README.md).
 
+For a school or portfolio review, use the [engineering case study](docs/ENGINEERING-CASE-STUDY.md)
+and its [printable PDF](output/pdf/luna-rose-engineering-case-study.pdf). They cover
+the project from the inherited demo to the verified production release, with
+diagrams and a proposed Java/Spring Boot migration. See the [documentation index](docs/README.md)
+for the source map and PDF rebuild instructions.
+
 A full-stack clothing storefront built to fill the SWE I portfolio gaps recruiters often filter on:
 
 - **Python:** FastAPI backend in `backend/app`.
@@ -22,10 +28,15 @@ A full-stack clothing storefront built to fill the SWE I portfolio gaps recruite
 - Product catalog with category and search filters.
 - Product photos and freeform descriptions.
 - Optional Facebook and WhatsApp links saved from the owner dashboard.
-- Admin dashboard for updating store contact info and the storefront photo.
-- Admin model-shot generator that turns product/clothing images into on-model listing shots using stock-based quality tiers and a real provider hook.
-- Python API that persists customers, orders, and order items.
-- Analytics endpoint showing revenue by category using explicit SQL joins and aggregation.
+- Protected owner dashboard for publishing products, editing details, replacing photos, retiring items, and restoring them.
+- Store profile editor with local cover-photo upload and private contact information.
+- Automatic verified GitHub deployments from `main`, persistent database/photo storage, and local backups.
+
+The repository also retains the demo's customer/order tables, inventory SQL,
+analytics, and model-photo provider integration. Public checkout is disabled.
+Real AI photo generation and off-server backup copies are deferred; they are not
+part of the verified catalog workflow. See [production verification](deploy/PRODUCTION-VERIFICATION.md)
+for the release evidence and current limits.
 
 ## Tech Stack
 
@@ -111,15 +122,24 @@ You can talk through:
 | GET | `/api/products` | Product listing with optional `category`, `size`, and `q` filters |
 | GET | `/api/products/{product_id}` | Product details with variants |
 | GET | `/api/filters` | Available categories and sizes |
-| GET | `/api/store-profile` | Editable storefront contact info and hero photo |
-| PUT | `/api/admin/store-profile` | Admin update for profile/contact/photo demo |
+| GET | `/api/store-profile` | Public branding, optional business links, and cover photo |
+| GET | `/api/admin/store-profile` | Protected owner profile including private fields |
+| PUT | `/api/admin/store-profile` | Update profile and optionally upload a cover photo |
+| GET | `/api/admin/products` | Owner product list, including retired items |
+| POST | `/api/admin/products` | Publish a photo catalog item |
+| PUT | `/api/admin/products/{product_id}` | Edit details or replace the photo |
+| PATCH | `/api/admin/products/{product_id}` | Retire or restore an item |
 | GET | `/api/admin/products/inventory` | Product inventory with generation quality tiers |
 | GET | `/api/admin/model-shots` | Recent generated model shots |
 | POST | `/api/admin/model-shots` | Create a stock-aware on-model product image record |
-| POST | `/api/orders` | Checkout |
+| POST | `/api/orders` | Legacy checkout; blocked with 404 at the production gateway |
 | GET | `/api/analytics/category-sales` | SQL aggregation by category |
 
 ## Admin AI Demo
+
+This inherited provider workflow is deferred for the current store. It was not
+included in the recorded production catalog upload test. Provider credentials
+are required for real generation; a reused original photo is not AI generation.
 
 The admin dashboard includes a stock-aware model-shot workflow:
 
