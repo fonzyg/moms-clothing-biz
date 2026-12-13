@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import {
   createModelShot,
+  createCatalogProduct,
+  catalogCategories,
   defaultStoreProfile,
-  fetchFilters,
   fetchModelShots,
   fetchProductInventory,
   fetchProducts,
@@ -22,6 +23,7 @@ import {
 } from "./api";
 import type {
   ModelShot,
+  CatalogCategory,
   Product,
   ProductInventory,
   StoreProfile,
@@ -45,7 +47,6 @@ export default function App() {
     toProfilePayload(defaultStoreProfile)
   );
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [loading, setLoading] = useState(true);
 
@@ -55,12 +56,6 @@ export default function App() {
       setProfileForm(toProfilePayload(payload));
     });
   }, [isAdmin]);
-
-  useEffect(() => {
-    fetchFilters().then((payload) => {
-      setCategories(payload.categories);
-    });
-  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -84,11 +79,10 @@ export default function App() {
 
   return (
     <main>
-      {isAdmin && <nav className="view-tabs"><a href="/">Back to the catalog</a></nav>}
+      {isAdmin && <nav className="view-tabs"><a href="/">Volver al catálogo</a></nav>}
 
       <header className="shop-header" style={heroStyle}>
         <div>
-          <p className="eyebrow">{profile.city}, {profile.state}</p>
           <h1>{profile.business_name}</h1>
           <p className="intro">{profile.tagline}</p>
         </div>
@@ -97,13 +91,13 @@ export default function App() {
       {!isAdmin ? (
         <>
           <ContactStrip />
-          <section className="toolbar" aria-label="Store filters">
+          <section className="toolbar" aria-label="Filtros del catálogo">
             <label className="search-field">
               <Search aria-hidden="true" />
               <input
                 value={filters.q}
                 onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))}
-                placeholder="Search denim, dress, cardigan"
+                placeholder="Buscar prendas"
                 type="search"
               />
             </label>
@@ -113,10 +107,10 @@ export default function App() {
               <select
                 value={filters.category}
                 onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}
-                aria-label="Filter by category"
+                aria-label="Filtrar por categoría"
               >
-                <option value="">All categories</option>
-                {categories.map((category) => (
+                <option value="">Todas las categorías</option>
+                {catalogCategories.map((category) => (
                   <option key={category} value={category}>
                     {category}
                   </option>
@@ -130,23 +124,25 @@ export default function App() {
             <section className="product-section" aria-live="polite">
               <div className="section-heading">
                 <div>
-                  <p className="eyebrow">Available now</p>
-                  <h2>{products.length} pieces</h2>
+                  <p className="eyebrow">Disponible ahora</p>
+                  <h2>{products.length} {products.length === 1 ? "prenda" : "prendas"}</h2>
                 </div>
                 {(filters.category || filters.q) && (
                   <button className="ghost-button" onClick={() => setFilters(initialFilters)} type="button">
                     <X aria-hidden="true" />
-                    Clear
+                    Limpiar
                   </button>
                 )}
               </div>
 
               {loading ? (
-                <div className="loading-grid" aria-label="Loading products">
+                <div className="loading-grid" aria-label="Cargando prendas">
                   {Array.from({ length: 6 }).map((_, index) => (
                     <div className="skeleton-card" key={index} />
                   ))}
                 </div>
+              ) : products.length === 0 ? (
+                <p className="empty-catalog">No hay prendas para mostrar. Vuelve pronto para ver las novedades.</p>
               ) : (
                 <div className="product-grid">
                   {products.map((product) => (
@@ -177,7 +173,7 @@ function ContactStrip() {
   const shareLink = (import.meta.env.VITE_WHATSAPP_URL ?? "").trim();
   const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/[\s()+-]/g, "");
   let whatsappUrl = /^[1-9]\d{7,14}$/.test(number)
-    ? `https://wa.me/${number}?text=${encodeURIComponent("Hi! I'm interested in a piece from Luna & Rose Boutique.")}`
+    ? `https://wa.me/${number}?text=${encodeURIComponent("¡Hola! Me interesa una prenda de Luna & Rose Boutique.")}`
     : undefined;
   if (shareLink) {
     try {
@@ -191,12 +187,12 @@ function ContactStrip() {
   if (!whatsappUrl) return null;
 
   return (
-    <section className="contact-strip" aria-label="Store contact information">
-      <p>See something you like? Contact us on WhatsApp to ask about it.</p>
+    <section className="contact-strip" aria-label="Información de contacto">
+      <p>¿Te gustó alguna prenda? Escríbenos por WhatsApp para preguntar por ella.</p>
       {whatsappUrl && (
         <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
           <MessageCircle aria-hidden="true" />
-          Contact us on WhatsApp
+          Escríbenos por WhatsApp
         </a>
       )}
     </section>
@@ -232,11 +228,11 @@ function AdminDashboard({
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Choose a JPG, PNG, or WebP image.");
+      setError("Elige una imagen JPG, PNG o WebP.");
       return;
     }
     if (file.size > 8_000_000) {
-      setError("Choose an image smaller than 8 MB.");
+      setError("Elige una imagen de menos de 8 MB.");
       return;
     }
 
@@ -257,41 +253,41 @@ function AdminDashboard({
       });
       onSaved(savedProfile);
       setImageDataUrl(null);
-      setMessage(`Saved ${savedProfile.business_name}`);
+      setMessage(`Perfil guardado: ${savedProfile.business_name}`);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Profile update failed");
+      setError(saveError instanceof Error ? saveError.message : "No se pudo guardar el perfil.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <section className="admin-dashboard" aria-label="Admin dashboard">
+    <section className="admin-dashboard" aria-label="Panel de administración">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Admin demo</p>
-          <h2>Store Profile</h2>
+          <p className="eyebrow">Administración</p>
+          <h2>Perfil de la tienda</h2>
         </div>
-        <span className="updated-at">Updated {profile.updated_at}</span>
+        <span className="updated-at">Actualizado: {profile.updated_at}</span>
       </div>
 
-      <ModelShotPanel />
+      <CatalogUploadPanel />
 
       <div className="admin-layout">
         <form className="admin-form" onSubmit={handleSubmit}>
           <label>
-            Business name
+            Nombre del negocio
             <input
-              aria-label="Business name"
+              aria-label="Nombre del negocio"
               onChange={(event) => updateField("business_name", event.target.value)}
               required
               value={form.business_name}
             />
           </label>
           <label>
-            Tagline
+            Descripción de la tienda
             <textarea
-              aria-label="Tagline"
+              aria-label="Descripción de la tienda"
               onChange={(event) => updateField("tagline", event.target.value)}
               required
               rows={3}
@@ -299,9 +295,9 @@ function AdminDashboard({
             />
           </label>
           <label>
-            Contact name
+            Nombre de contacto
             <input
-              aria-label="Contact name"
+              aria-label="Nombre de contacto"
               onChange={(event) => updateField("contact_name", event.target.value)}
               required
               value={form.contact_name}
@@ -309,9 +305,9 @@ function AdminDashboard({
           </label>
           <div className="admin-form-row">
             <label>
-              Email
+              Correo electrónico
               <input
-                aria-label="Profile email"
+                aria-label="Correo de contacto"
                 onChange={(event) => updateField("email", event.target.value)}
                 required
                 type="email"
@@ -319,32 +315,12 @@ function AdminDashboard({
               />
             </label>
             <label>
-              Phone
+              Teléfono
               <input
-                aria-label="Profile phone"
+                aria-label="Teléfono de contacto"
                 onChange={(event) => updateField("phone", event.target.value)}
                 required
                 value={form.phone}
-              />
-            </label>
-          </div>
-          <div className="admin-form-row">
-            <label>
-              City
-              <input
-                aria-label="Profile city"
-                onChange={(event) => updateField("city", event.target.value)}
-                required
-                value={form.city}
-              />
-            </label>
-            <label>
-              State
-              <input
-                aria-label="Profile state"
-                onChange={(event) => updateField("state", event.target.value)}
-                required
-                value={form.state}
               />
             </label>
           </div>
@@ -359,9 +335,9 @@ function AdminDashboard({
             />
           </label>
           <label>
-            Photo URL
+            Enlace de la foto
             <input
-              aria-label="Photo URL"
+              aria-label="Enlace de la foto"
               onChange={(event) => updateField("hero_image_url", event.target.value)}
               required
               value={form.hero_image_url}
@@ -369,8 +345,8 @@ function AdminDashboard({
           </label>
           <label className="file-picker">
             <Camera aria-hidden="true" />
-            Upload picture
-            <input accept="image/jpeg,image/png,image/webp" aria-label="Upload picture" onChange={handleImageChange} type="file" />
+            Subir foto
+            <input accept="image/jpeg,image/png,image/webp" aria-label="Subir foto" onChange={handleImageChange} type="file" />
           </label>
 
           {error && <p className="form-error">{error}</p>}
@@ -378,14 +354,14 @@ function AdminDashboard({
 
           <button className="checkout-button" disabled={saving} type="submit">
             <Save aria-hidden="true" />
-            {saving ? "Saving" : "Save profile"}
+            {saving ? "Guardando…" : "Guardar perfil"}
           </button>
         </form>
 
-        <aside className="profile-preview" aria-label="Store profile preview">
+        <aside className="profile-preview" aria-label="Vista previa del perfil de la tienda">
           <img alt={form.business_name} src={previewUrl} />
           <div>
-            <p className="eyebrow">Live preview</p>
+            <p className="eyebrow">Vista previa</p>
             <h3>{form.business_name}</h3>
             <p>{form.tagline}</p>
             <span>{form.contact_name}</span>
@@ -394,6 +370,104 @@ function AdminDashboard({
           </div>
         </aside>
       </div>
+      <ModelShotPanel />
+    </section>
+  );
+}
+
+function CatalogUploadPanel() {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<CatalogCategory>("Mujer");
+  const [description, setDescription] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function chooseImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    setImageDataUrl("");
+    setMessage("");
+    setError("");
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Elige una imagen JPG, PNG o WebP.");
+      return;
+    }
+    if (file.size > 8_000_000) {
+      setError("Elige una imagen de menos de 8 MB.");
+      return;
+    }
+    setReadingImage(true);
+    try {
+      setImageDataUrl(await readFileAsDataUrl(file));
+    } catch {
+      setError("No se pudo leer la foto. Inténtalo de nuevo.");
+    } finally {
+      setReadingImage(false);
+    }
+  }
+
+  async function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    setError("");
+    if (!imageDataUrl) {
+      setError("Elige una foto de la prenda.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const product = await createCatalogProduct({
+        name: name.trim(), category, description: description.trim(), image_data_url: imageDataUrl
+      });
+      setMessage(`Prenda publicada: ${product.name}`);
+      setName("");
+      setDescription("");
+      setImageDataUrl("");
+      setFileInputKey((current) => current + 1);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "No se pudo publicar la prenda.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="catalog-upload-panel" aria-label="Publicar una prenda">
+      <div className="section-heading">
+        <div><p className="eyebrow">Catálogo</p><h2>Publicar una prenda</h2></div>
+      </div>
+      <p>Sube una foto y escribe la talla y el precio en la descripción.</p>
+      <form className="admin-form catalog-upload-form" onSubmit={publish}>
+        <label>Nombre de la prenda
+          <input aria-label="Nombre de la prenda" required maxLength={160} value={name}
+            onChange={(event) => setName(event.target.value)} disabled={saving} />
+        </label>
+        <label>Categoría
+          <select aria-label="Categoría de la prenda" value={category} disabled={saving}
+            onChange={(event) => setCategory(event.target.value as CatalogCategory)}>
+            {catalogCategories.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        <label>Descripción
+          <textarea aria-label="Descripción de la prenda" required maxLength={5000} rows={5}
+            placeholder={"Describe la prenda.\nTalla: mediana\nPrecio: $250 MXN"}
+            value={description} onChange={(event) => setDescription(event.target.value)} disabled={saving} />
+        </label>
+        <label className="file-picker"><Camera aria-hidden="true" />Elegir foto
+          <input key={fileInputKey} aria-label="Foto de la prenda" type="file" required={!imageDataUrl}
+            accept="image/jpeg,image/png,image/webp" onChange={chooseImage} disabled={saving || readingImage} />
+        </label>
+        {imageDataUrl && <img className="catalog-upload-preview" src={imageDataUrl} alt="Vista previa de la prenda" />}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {message && <p className="form-success" role="status">{message} <a href="/">Ver catálogo</a></p>}
+        <button className="checkout-button" type="submit" disabled={saving || readingImage}>
+          <Save aria-hidden="true" />{saving ? "Publicando…" : readingImage ? "Leyendo foto…" : "Publicar prenda"}
+        </button>
+      </form>
     </section>
   );
 }
@@ -426,11 +500,11 @@ function ModelShotPanel() {
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Choose a JPG, PNG, or WebP image.");
+      setError("Elige una imagen JPG, PNG o WebP.");
       return;
     }
     if (file.size > 8_000_000) {
-      setError("Choose an image smaller than 8 MB.");
+      setError("Elige una imagen de menos de 8 MB.");
       return;
     }
 
@@ -442,7 +516,7 @@ function ModelShotPanel() {
   async function handleGenerateShot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) {
-      setError("Choose a product first.");
+      setError("Primero elige una prenda.");
       return;
     }
 
@@ -459,53 +533,53 @@ function ModelShotPanel() {
       setShots((current) => [generatedShot, ...current]);
       setSourceImageDataUrl(null);
       setSourceImageUrl("");
-      setMessage(`${generatedShot.quality_label} ready for ${generatedShot.product_name}`);
+      setMessage(`Foto lista: ${generatedShot.product_name}`);
     } catch (shotError) {
-      setError(shotError instanceof Error ? shotError.message : "Model shot generation failed");
+      setError(shotError instanceof Error ? shotError.message : "No se pudo generar la foto.");
     } finally {
       setGenerating(false);
     }
   }
 
   return (
-    <section className="model-shot-panel" aria-label="AI model shot generator">
+    <section className="model-shot-panel" aria-label="Generador de fotos con modelo">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Stock-aware AI</p>
-          <h2>Model Shots</h2>
+          <p className="eyebrow">Fotos con IA</p>
+          <h2>Fotos con modelo</h2>
         </div>
-        {qualityProfile && <span className={`quality-badge ${qualityProfile.quality_tier}`}>{qualityProfile.quality_label}</span>}
+        {qualityProfile && <span className={`quality-badge ${qualityProfile.quality_tier}`}>{qualityLabel(qualityProfile.quality_tier)}</span>}
       </div>
 
       <div className="model-shot-grid">
         <form className="admin-form model-shot-form" onSubmit={handleGenerateShot}>
           <label>
-            Product
+            Prenda
             <select
-              aria-label="Product for model shot"
+              aria-label="Prenda para la foto con modelo"
               onChange={(event) => setProductId(Number(event.target.value))}
               required
               value={productId}
             >
               {inventory.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} - {item.total_stock} in stock
+                  {item.name} - {item.total_stock} en existencia
                 </option>
               ))}
             </select>
           </label>
 
           <div className="stock-card">
-            <span>Stock</span>
+            <span>Existencias</span>
             <strong>{selectedProduct?.total_stock ?? 0}</strong>
-            <span>Mode</span>
-            <strong>{qualityProfile?.generation_mode ?? "pending"}</strong>
+            <span>Calidad</span>
+            <strong>{qualityProfile ? qualityLabel(qualityProfile.quality_tier) : "Pendiente"}</strong>
           </div>
 
           <label>
-            Clothing photo URL
+            Enlace de la foto de la prenda
             <input
-              aria-label="Clothing photo URL"
+              aria-label="Enlace de la foto de la prenda"
               onChange={(event) => {
                 setSourceImageUrl(event.target.value);
                 setSourceImageDataUrl(null);
@@ -519,10 +593,10 @@ function ModelShotPanel() {
 
           <label className="file-picker">
             <Camera aria-hidden="true" />
-            Upload clothing photo
+            Subir foto de la prenda
             <input
               accept="image/jpeg,image/png,image/webp"
-              aria-label="Upload clothing photo"
+              aria-label="Subir foto de la prenda"
               onChange={handleShotImageChange}
               type="file"
             />
@@ -534,17 +608,17 @@ function ModelShotPanel() {
 
           <button className="checkout-button" disabled={generating || !selectedProduct} type="submit">
             <WandSparkles aria-hidden="true" />
-            {generating ? "Generating" : "Generate model shot"}
+            {generating ? "Generando…" : "Generar foto con modelo"}
           </button>
         </form>
 
-        <div className="model-shot-preview" aria-label="Model shot preview">
+        <div className="model-shot-preview" aria-label="Vista previa de la foto con modelo">
           <div>
-            <p className="eyebrow">Source</p>
-            {sourcePreview ? <img alt="Source clothing" src={resolveMediaUrl(sourcePreview)} /> : <div className="blank-preview" />}
+            <p className="eyebrow">Original</p>
+            {sourcePreview ? <img alt="Prenda original" src={resolveMediaUrl(sourcePreview)} /> : <div className="blank-preview" />}
           </div>
           <div>
-            <p className="eyebrow">Generated</p>
+            <p className="eyebrow">Generada</p>
             {shots[0] ? (
               <img alt={shots[0].product_name} src={resolveMediaUrl(shots[0].generated_image_url)} />
             ) : selectedProduct ? (
@@ -557,14 +631,14 @@ function ModelShotPanel() {
       </div>
 
       {shots.length > 0 && (
-        <div className="model-shot-history" aria-label="Generated model shots">
+        <div className="model-shot-history" aria-label="Fotos con modelo generadas">
           {shots.slice(0, 4).map((shot) => (
             <article key={shot.id}>
               <img alt={shot.product_name} src={resolveMediaUrl(shot.generated_image_url)} />
               <div>
                 <strong>{shot.product_name}</strong>
-                <span>{shot.stock_quantity} in stock</span>
-                <span>{shot.quality_label}</span>
+                <span>{shot.stock_quantity} en existencia</span>
+                <span>{qualityLabel(shot.quality_tier)}</span>
               </div>
             </article>
           ))}
@@ -578,7 +652,7 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <article className={product.is_featured ? "product-card featured" : "product-card"}>
       <div className="product-image">
-        <img alt={product.name} src={product.image_url} />
+        <img alt={product.name} src={resolveMediaUrl(product.image_url)} />
       </div>
       <div className="product-body">
         <h3>{product.name}</h3>
@@ -606,7 +680,11 @@ function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Could not read image file"));
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
     reader.readAsDataURL(file);
   });
+}
+
+function qualityLabel(tier: string): string {
+  return tier === "premium" ? "Alta calidad" : tier === "balanced" ? "Calidad equilibrada" : "Vista previa rápida";
 }

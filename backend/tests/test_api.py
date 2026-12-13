@@ -3,7 +3,58 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+
+
+@pytest.mark.parametrize("category", ["Mujer", "Hombre", "Niños"])
+def test_uploaded_catalog_photo_is_public_without_variants(monkeypatch, tmp_path, category):
+    monkeypatch.setenv("STORE_DATABASE_PATH", str(tmp_path / "store.db"))
+    from app.main import app, database_path, uploads_path
+
+    database_path.cache_clear()
+    uploads_path.cache_clear()
+    image = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
+    )
+    description = "Algodón suave.\nTalla: mediana\nPrecio: $250 MXN"
+    with TestClient(app) as client:
+        response = client.post("/api/admin/products", json={
+            "name": "Prenda nueva", "category": category,
+            "description": description, "image_data_url": image,
+        })
+        assert response.status_code == 201
+        product = response.json()
+        assert product["variants"] == []
+        assert product["price_cents"] == 0
+        photo = client.get(product["image_url"])
+        assert photo.status_code == 200
+        assert photo.headers["content-type"] == "image/png"
+        assert len(photo.content) > 0
+        catalog = client.get("/api/products", params={"category": category, "q": "Prenda nueva"})
+        assert catalog.status_code == 200
+        assert [item["id"] for item in catalog.json()] == [product["id"]]
+        assert catalog.json()[0]["description"] == description
+
+    # A server restart must keep the published item and its photo.
+    with TestClient(app) as client:
+        assert client.get(f"/api/products/{product['id']}").status_code == 200
+        assert client.get(product["image_url"]).content == photo.content
+
+
+def test_invalid_catalog_upload_does_not_create_a_product(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORE_DATABASE_PATH", str(tmp_path / "store.db"))
+    from app.main import app, database_path, uploads_path
+
+    database_path.cache_clear()
+    uploads_path.cache_clear()
+    with TestClient(app) as client:
+        payload = {"name": "Prenda", "category": "Mujer", "description": "Descripción", "image_data_url": "data:image/png;base64,!"}
+        assert client.post("/api/admin/products", json=payload).status_code == 400
+        payload["category"] = "Otra"
+        assert client.post("/api/admin/products", json=payload).status_code == 422
+        assert len(client.get("/api/products").json()) == 6
 
 
 def test_product_api_returns_seeded_catalog(monkeypatch):
@@ -18,11 +69,11 @@ def test_product_api_returns_seeded_catalog(monkeypatch):
         database_path.cache_clear()
         uploads_path.cache_clear()
         with TestClient(app) as client:
-            response = client.get("/api/products?category=Outerwear")
+            response = client.get("/api/products?category=Mujer")
 
         assert response.status_code == 200
         names = {product["name"] for product in response.json()}
-        assert "Weekend Denim Jacket" in names
+        assert "Chamarra de mezclilla" in names
     finally:
         db_path.unlink(missing_ok=True)
 
@@ -134,10 +185,10 @@ def test_admin_model_shot_endpoint_uses_inventory_quality(monkeypatch):
         assert inventory.json()[0]["quality_profile"]["quality_tier"] == "premium"
         assert response.status_code == 201
         payload = response.json()
-        assert payload["product_name"] == "Tailored Work Trouser"
+        assert payload["product_name"] == "Pantalón de vestir"
         assert payload["quality_tier"] == "premium"
         assert payload["source_image_url"].startswith("/uploads/garment-")
-        assert shots.json()[0]["product_name"] == "Tailored Work Trouser"
+        assert shots.json()[0]["product_name"] == "Pantalón de vestir"
     finally:
         db_path.unlink(missing_ok=True)
 
@@ -197,7 +248,7 @@ def test_admin_model_shot_endpoint_uses_fashn_when_configured(monkeypatch):
         assert seen == {
             "garment_image": tiny_png,
             "quality_tier": "premium",
-            "product_category": "Bottoms",
+            "product_category": "Mujer",
         }
     finally:
         db_path.unlink(missing_ok=True)

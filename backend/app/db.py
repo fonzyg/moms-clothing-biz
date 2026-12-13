@@ -4,6 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DATABASE = BASE_DIR.parent / "data" / "store.db"
@@ -76,6 +77,55 @@ def initialize_database(connection: sqlite3.Connection) -> None:
         _execute_script(connection, BASE_DIR / "sql" / "seed.sql")
     if _table_count(connection, "store_profile") == 0:
         _insert_default_store_profile(connection)
+    _migrate_spanish_catalog(connection)
+
+
+def _migrate_spanish_catalog(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)"
+    )
+    connection.commit()
+    migration = "spanish-photo-catalog-v1"
+    if connection.execute(
+        "SELECT 1 FROM schema_migrations WHERE name = ?", (migration,)
+    ).fetchone():
+        return
+
+    # SQLite requires rebuilding the table to relax the legacy checkout price
+    # constraint. Disable FK enforcement only for this transaction; references,
+    # product IDs, uploaded images and inventory are preserved and checked.
+    connection.execute("PRAGMA foreign_keys = OFF")
+    try:
+        script = (BASE_DIR / "sql" / "spanish_catalog.sql").read_text(encoding="utf-8")
+        connection.executescript("BEGIN IMMEDIATE;\n" + script)
+        if connection.execute("PRAGMA foreign_key_check").fetchall():
+            raise StoreError("No se pudo actualizar el catálogo: referencias inválidas.")
+        connection.execute("INSERT INTO schema_migrations (name) VALUES (?)", (migration,))
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON")
+
+
+def create_catalog_product(
+    connection: sqlite3.Connection,
+    *,
+    name: str,
+    category: str,
+    description: str,
+    image_url: str,
+) -> dict[str, Any]:
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO products (slug, name, category, description, price_cents, image_url)
+            VALUES (?, ?, ?, ?, 0, ?)
+            """,
+            (f"prenda-{uuid4().hex}", name, category, description, image_url),
+        )
+    return get_product(connection, int(cursor.lastrowid))
 
 
 def list_products(
@@ -95,11 +145,11 @@ def list_products(
             p.price_cents,
             p.image_url,
             p.is_featured,
-            SUM(v.stock_quantity) AS total_stock,
+            COALESCE(SUM(v.stock_quantity), 0) AS total_stock,
             GROUP_CONCAT(DISTINCT v.size) AS available_sizes,
             GROUP_CONCAT(DISTINCT v.color) AS available_colors
         FROM products p
-        JOIN variants v ON v.product_id = p.id
+        LEFT JOIN variants v ON v.product_id = p.id
         WHERE 1 = 1
     """
     params: dict[str, Any] = {}
@@ -126,7 +176,6 @@ def list_products(
 
     sql += """
         GROUP BY p.id
-        HAVING total_stock > 0
         ORDER BY p.is_featured DESC, p.name ASC
     """
 
@@ -176,11 +225,11 @@ def get_product(connection: sqlite3.Connection, product_id: int) -> dict[str, An
             p.price_cents,
             p.image_url,
             p.is_featured,
-            SUM(v.stock_quantity) AS total_stock,
+            COALESCE(SUM(v.stock_quantity), 0) AS total_stock,
             GROUP_CONCAT(DISTINCT v.size) AS available_sizes,
             GROUP_CONCAT(DISTINCT v.color) AS available_colors
         FROM products p
-        JOIN variants v ON v.product_id = p.id
+        LEFT JOIN variants v ON v.product_id = p.id
         WHERE p.id = :product_id
         GROUP BY p.id
         """,
@@ -443,22 +492,22 @@ def quality_profile_for_stock(total_stock: int) -> dict[str, Any]:
     if total_stock >= 20:
         return {
             "quality_tier": "premium",
-            "quality_label": "Premium catalog render",
+            "quality_label": "Foto de catálogo de alta calidad",
             "generation_mode": "product-to-model-quality",
-            "notes": "High inventory supports spending more generation credits on a campaign-quality image.",
+            "notes": "Para prendas con más existencias, se utiliza una imagen de alta calidad.",
         }
     if total_stock >= 10:
         return {
             "quality_tier": "balanced",
-            "quality_label": "Balanced listing render",
+            "quality_label": "Foto de catálogo de calidad equilibrada",
             "generation_mode": "product-to-model-balanced",
-            "notes": "Moderate inventory gets a polished listing image without using the highest-cost mode.",
+            "notes": "Para prendas con existencias moderadas, se utiliza una imagen de calidad equilibrada.",
         }
     return {
         "quality_tier": "draft",
-        "quality_label": "Draft low-stock preview",
+        "quality_label": "Vista previa rápida",
         "generation_mode": "product-to-model-fast",
-        "notes": "Low inventory gets a fast preview so expensive generation is reserved for better-stocked items.",
+        "notes": "Para prendas con pocas existencias, se utiliza una vista previa rápida.",
     }
 
 
@@ -602,12 +651,12 @@ def _insert_default_store_profile(connection: sqlite3.Connection) -> None:
         VALUES (
             1,
             'Luna & Rose Boutique',
-            'Small-batch wardrobe staples picked with care.',
-            'Maria Owner',
+            'Prendas seleccionadas con cariño para tu día a día.',
+            'María',
             'hello@momsclothingbiz.com',
             '(801) 555-0148',
-            'Salt Lake City',
-            'UT',
+            '',
+            '',
             'https://instagram.com/momsclothingbiz',
             'https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1800&q=80'
         )

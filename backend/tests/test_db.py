@@ -13,6 +13,7 @@ from app.db import (
     StoreProfileUpdate,
     category_sales_summary,
     connect,
+    create_catalog_product,
     create_model_shot,
     create_order,
     get_product,
@@ -43,11 +44,56 @@ class StoreDatabaseTest(unittest.TestCase):
 
         self.assertEqual(6, len(products))
 
+    def test_spanish_migration_preserves_owner_content_inventory_and_orders(self) -> None:
+        from app.db import BASE_DIR
+
+        legacy = connect(":memory:")
+        try:
+            schema = (BASE_DIR / "sql" / "schema.sql").read_text()
+            legacy.executescript(schema.replace(
+                "DEFAULT 0 CHECK (price_cents >= 0)", "CHECK (price_cents > 0)"
+            ))
+            legacy.executescript((BASE_DIR / "sql" / "seed.sql").read_text())
+            legacy.execute("UPDATE products SET name = ?, category = ?, description = ? WHERE id = 1", (
+                "Linen Wrap Blouse", "Tops",
+                "A breathable wrap blouse with a relaxed waist tie and polished drape.",
+            ))
+            legacy.execute("UPDATE products SET name = 'Mi prenda', description = 'Talla M, $250 MXN', image_url = '/uploads/propia.png' WHERE id = 2")
+            legacy.commit()
+            order = create_order(legacy, OrderRequest(
+                email="cliente@example.com", full_name="Cliente", city="Ciudad", state="MX",
+                items=[OrderLine(variant_id=1, quantity=1)],
+            ))
+            get_store_profile(legacy)
+            legacy.execute("UPDATE store_profile SET tagline = 'Small-batch wardrobe staples picked with care.', city = 'Salt Lake City', state = 'UT'")
+            legacy.commit()
+            stock_before = [tuple(row) for row in legacy.execute("SELECT * FROM variants")]
+
+            initialize_database(legacy)
+            initialize_database(legacy)
+
+            self.assertEqual("Blusa cruzada de lino", get_product(legacy, 1)["name"])
+            self.assertEqual("Mujer", get_product(legacy, 1)["category"])
+            self.assertEqual("Mi prenda", get_product(legacy, 2)["name"])
+            self.assertEqual("Talla M, $250 MXN", get_product(legacy, 2)["description"])
+            self.assertEqual("/uploads/propia.png", get_product(legacy, 2)["image_url"])
+            self.assertEqual(stock_before, [tuple(row) for row in legacy.execute("SELECT * FROM variants")])
+            self.assertEqual(order["order_id"], legacy.execute("SELECT id FROM orders").fetchone()["id"])
+            self.assertEqual([], legacy.execute("PRAGMA foreign_key_check").fetchall())
+            self.assertEqual(1, legacy.execute("PRAGMA foreign_keys").fetchone()[0])
+            self.assertEqual("", get_store_profile(legacy)["city"])
+            self.assertEqual("Prendas seleccionadas con cariño para tu día a día.", get_store_profile(legacy)["tagline"])
+            product = create_catalog_product(legacy, name="Nueva", category="Niños", description="Talla 6", image_url="/uploads/nueva.png")
+            self.assertEqual(0, product["price_cents"])
+            self.assertEqual([], product["variants"])
+        finally:
+            legacy.close()
+
     def test_list_products_supports_category_size_and_search_filters(self) -> None:
-        products = list_products(self.connection, category="Outerwear", size="M", query="denim")
+        products = list_products(self.connection, category="Mujer", size="M", query="mezclilla")
 
         self.assertEqual(1, len(products))
-        self.assertEqual("Weekend Denim Jacket", products[0]["name"])
+        self.assertEqual("Chamarra de mezclilla", products[0]["name"])
         self.assertIn("M", products[0]["available_sizes"])
 
     def test_get_product_includes_variants(self) -> None:
@@ -108,9 +154,9 @@ class StoreDatabaseTest(unittest.TestCase):
 
         summary = category_sales_summary(self.connection)
 
-        self.assertEqual(["Outerwear", "Tops"], [row["category"] for row in summary])
-        self.assertEqual(9800, summary[0]["revenue_cents"])
-        self.assertEqual(6400, summary[1]["revenue_cents"])
+        self.assertEqual(["Mujer"], [row["category"] for row in summary])
+        self.assertEqual(16200, summary[0]["revenue_cents"])
+        self.assertEqual(1, summary[0]["order_count"])
 
     def test_store_profile_can_be_updated_for_admin_demo(self) -> None:
         original = get_store_profile(self.connection)
@@ -156,7 +202,7 @@ class StoreDatabaseTest(unittest.TestCase):
         )
         inventory = list_product_inventory(self.connection)
 
-        self.assertEqual("Market Day Midi Dress", shot["product_name"])
+        self.assertEqual("Vestido midi estampado", shot["product_name"])
         self.assertEqual("draft", shot["quality_tier"])
         self.assertEqual(4, shot["stock_quantity"])
         self.assertTrue(any(item["id"] == 4 for item in inventory))

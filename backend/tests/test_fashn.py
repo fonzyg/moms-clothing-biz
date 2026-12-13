@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from typing_extensions import Self
+
 from app.fashn import FashnClient, FashnConfig
 
 
@@ -10,7 +12,7 @@ class FakeResponse:
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload
 
-    def __enter__(self) -> FakeResponse:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args: object) -> None:

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS products (
     name TEXT NOT NULL,
     category TEXT NOT NULL,
     description TEXT NOT NULL,
-    price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+    price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
     image_url TEXT NOT NULL,
     is_featured INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -9,3 +9,7 @@ extend-exclude = [
     "pytest-cache-files-*",
     "tmp*",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependencies are declarations, not mutable default values.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

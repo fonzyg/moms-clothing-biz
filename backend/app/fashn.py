@@ -5,8 +5,9 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 DEFAULT_FASHN_BASE_URL = "https://api.fashn.ai"
 

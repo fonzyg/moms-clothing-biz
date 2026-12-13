@@ -1,4 +1,5 @@
 import type {
+  CatalogProductPayload,
   CheckoutPayload,
   ModelShot,
   ModelShotPayload,
@@ -10,13 +11,29 @@ import type {
   StoreProfileUpdatePayload
 } from "./types";
 
+export const catalogCategories = ["Mujer", "Hombre", "Niños"] as const;
+
+export async function createCatalogProduct(payload: CatalogProductPayload): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/admin/products`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    throw new Error(response.status === 413
+      ? "La foto es demasiado grande. Elige una de menos de 8 MB."
+      : "No se pudo publicar la prenda. Revisa los datos e inténtalo de nuevo.");
+  }
+  return (await response.json()) as Product;
+}
+
 const fallbackProducts: Product[] = [
   {
     id: 1,
     slug: "linen-wrap-blouse",
-    name: "Linen Wrap Blouse",
-    category: "Tops",
-    description: "A breathable wrap blouse with a relaxed waist tie and polished drape.",
+    name: "Blusa cruzada de lino",
+    category: "Mujer",
+    description: "Blusa cruzada de lino fresco, con lazo en la cintura y una caída elegante.",
     price_cents: 6400,
     image_url: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80",
     is_featured: true,
@@ -33,9 +50,9 @@ const fallbackProducts: Product[] = [
   {
     id: 2,
     slug: "weekend-denim-jacket",
-    name: "Weekend Denim Jacket",
-    category: "Outerwear",
-    description: "Midweight denim with roomy pockets and an easy vintage-inspired fit.",
+    name: "Chamarra de mezclilla",
+    category: "Mujer",
+    description: "Chamarra de mezclilla de grosor medio, con bolsillos amplios y un corte cómodo de inspiración vintage.",
     price_cents: 9800,
     image_url: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80",
     is_featured: true,
@@ -51,9 +68,9 @@ const fallbackProducts: Product[] = [
   {
     id: 3,
     slug: "soft-rib-knit-set",
-    name: "Soft Rib Knit Set",
-    category: "Sets",
-    description: "Coordinated ribbed tank and wide-leg pant set for travel days and errands.",
+    name: "Conjunto de tejido acanalado",
+    category: "Mujer",
+    description: "Conjunto de top sin mangas y pantalón amplio de tejido acanalado, ideal para viajar o salir.",
     price_cents: 11800,
     image_url: "https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=900&q=80",
     is_featured: true,
@@ -70,9 +87,9 @@ const fallbackProducts: Product[] = [
   {
     id: 4,
     slug: "market-day-midi-dress",
-    name: "Market Day Midi Dress",
-    category: "Dresses",
-    description: "A printed midi dress with a flattering square neckline and side pockets.",
+    name: "Vestido midi estampado",
+    category: "Mujer",
+    description: "Vestido midi estampado, con escote cuadrado y bolsillos laterales.",
     price_cents: 8600,
     image_url: "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=900&q=80",
     is_featured: false,
@@ -89,9 +106,9 @@ const fallbackProducts: Product[] = [
   {
     id: 5,
     slug: "tailored-work-trouser",
-    name: "Tailored Work Trouser",
-    category: "Bottoms",
-    description: "Stretch suiting trousers with a clean front, tapered leg, and all-day comfort.",
+    name: "Pantalón de vestir",
+    category: "Mujer",
+    description: "Pantalón de vestir elástico, con frente liso y pierna ajustada para mayor comodidad durante el día.",
     price_cents: 7400,
     image_url: "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=80",
     is_featured: false,
@@ -108,9 +125,9 @@ const fallbackProducts: Product[] = [
   {
     id: 6,
     slug: "cozy-longline-cardigan",
-    name: "Cozy Longline Cardigan",
-    category: "Outerwear",
-    description: "A textured knit cardigan made for layering over dresses, tees, and tanks.",
+    name: "Cárdigan largo",
+    category: "Hombre",
+    description: "Cárdigan de tejido con textura, ideal para combinar con vestidos, camisetas y tops.",
     price_cents: 7800,
     image_url: "https://images.unsplash.com/photo-1520975954732-35dd22299614?auto=format&fit=crop&w=900&q=80",
     is_featured: false,
@@ -131,15 +148,15 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 export const defaultStoreProfile: StoreProfile = {
   id: 1,
   business_name: "Luna & Rose Boutique",
-  tagline: "Small-batch wardrobe staples picked with care.",
-  contact_name: "Maria Owner",
+  tagline: "Prendas seleccionadas con cariño para tu día a día.",
+  contact_name: "María",
   email: "hello@momsclothingbiz.com",
   phone: "(801) 555-0148",
-  city: "Salt Lake City",
-  state: "UT",
+  city: "",
+  state: "",
   instagram_url: "https://instagram.com/momsclothingbiz",
   hero_image_url: "https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1800&q=80",
-  updated_at: "Not saved yet"
+  updated_at: "Sin guardar"
 };
 
 export async function fetchProducts(filters: ProductFilters): Promise<Product[]> {
@@ -153,7 +170,7 @@ export async function fetchProducts(filters: ProductFilters): Promise<Product[]>
   try {
     const response = await fetch(`${API_BASE_URL}/products?${params.toString()}`);
     if (!response.ok) {
-      throw new Error("Could not load products");
+      throw new Error("No se pudieron cargar las prendas.");
     }
     const products = (await response.json()) as Product[];
     return products.map((product) => ({
@@ -169,7 +186,7 @@ export async function fetchFilters(): Promise<{ categories: string[]; sizes: str
   try {
     const response = await fetch(`${API_BASE_URL}/filters`);
     if (!response.ok) {
-      throw new Error("Could not load filters");
+      throw new Error("No se pudieron cargar las categorías.");
     }
     return (await response.json()) as { categories: string[]; sizes: string[] };
   } catch {
@@ -184,7 +201,7 @@ export async function fetchStoreProfile(admin = false): Promise<StoreProfile> {
   try {
     const response = await fetch(`${API_BASE_URL}/${admin ? "admin/" : ""}store-profile`);
     if (!response.ok) {
-      throw new Error("Could not load store profile");
+      throw new Error("No se pudo cargar el perfil.");
     }
     const profile = (await response.json()) as Partial<StoreProfile>;
     return {
@@ -209,8 +226,7 @@ export async function updateStoreProfile(payload: StoreProfileUpdatePayload): Pr
   });
 
   if (!response.ok) {
-    const problem = (await response.json().catch(() => undefined)) as { detail?: string } | undefined;
-    throw new Error(problem?.detail ?? "Profile update failed");
+    throw new Error("No se pudo guardar el perfil. Revisa los datos e inténtalo de nuevo.");
   }
 
   return (await response.json()) as StoreProfile;
@@ -220,7 +236,7 @@ export async function fetchProductInventory(): Promise<ProductInventory[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/admin/products/inventory`);
     if (!response.ok) {
-      throw new Error("Could not load inventory");
+      throw new Error("No se pudo cargar el inventario.");
     }
     return (await response.json()) as ProductInventory[];
   } catch {
@@ -229,22 +245,22 @@ export async function fetchProductInventory(): Promise<ProductInventory[]> {
         product.total_stock >= 20
           ? {
               quality_tier: "premium" as const,
-              quality_label: "Premium catalog render",
+              quality_label: "Foto de catálogo de alta calidad",
               generation_mode: "product-to-model-quality",
-              notes: "High inventory supports spending more generation credits on a campaign-quality image."
+              notes: "Para prendas con más existencias, se utiliza una imagen de alta calidad."
             }
           : product.total_stock >= 10
             ? {
                 quality_tier: "balanced" as const,
-                quality_label: "Balanced listing render",
+                quality_label: "Foto de catálogo de calidad equilibrada",
                 generation_mode: "product-to-model-balanced",
-                notes: "Moderate inventory gets a polished listing image without using the highest-cost mode."
+                notes: "Para prendas con existencias moderadas, se utiliza una imagen de calidad equilibrada."
               }
             : {
                 quality_tier: "draft" as const,
-                quality_label: "Draft low-stock preview",
+                quality_label: "Vista previa rápida",
                 generation_mode: "product-to-model-fast",
-                notes: "Low inventory gets a fast preview so expensive generation is reserved for better-stocked items."
+                notes: "Para prendas con pocas existencias, se utiliza una vista previa rápida."
               };
       return {
         id: product.id,
@@ -264,7 +280,7 @@ export async function fetchModelShots(): Promise<ModelShot[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/admin/model-shots`);
     if (!response.ok) {
-      throw new Error("Could not load model shots");
+      throw new Error("No se pudieron cargar las fotos con modelo.");
     }
     return (await response.json()) as ModelShot[];
   } catch {
@@ -282,8 +298,7 @@ export async function createModelShot(payload: ModelShotPayload): Promise<ModelS
   });
 
   if (!response.ok) {
-    const problem = (await response.json().catch(() => undefined)) as { detail?: string } | undefined;
-    throw new Error(problem?.detail ?? "Model shot generation failed");
+    throw new Error("No se pudo generar la foto. Inténtalo de nuevo.");
   }
 
   return (await response.json()) as ModelShot;
@@ -312,14 +327,14 @@ export async function submitOrder(payload: CheckoutPayload): Promise<OrderReceip
 
   if (!response.ok) {
     const problem = (await response.json().catch(() => undefined)) as { detail?: string } | undefined;
-    throw new Error(problem?.detail ?? "Checkout failed");
+    throw new Error(problem?.detail ?? "No se pudo completar el pedido.");
   }
 
   return (await response.json()) as OrderReceipt;
 }
 
 export function formatMoney(cents: number): string {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "USD"
   }).format(cents / 100);

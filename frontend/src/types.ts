@@ -26,6 +26,15 @@ export type ProductFilters = {
   q?: string;
 };
 
+export type CatalogCategory = "Mujer" | "Hombre" | "Niños";
+
+export type CatalogProductPayload = {
+  name: string;
+  category: CatalogCategory;
+  description: string;
+  image_data_url: string;
+};
+
 export type StoreProfile = {
   id: number;
   business_name: string;

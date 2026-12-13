@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import os
-import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +22,7 @@ from app.db import (
     StoreProfileUpdate,
     category_sales_summary,
     connect,
+    create_catalog_product,
     create_model_shot,
     create_order,
     get_product,
@@ -58,6 +59,13 @@ class ProductResponse(BaseModel):
     available_sizes: list[str]
     available_colors: list[str]
     variants: list[VariantResponse] | None = None
+
+
+class CatalogProductRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    category: Literal["Mujer", "Hombre", "Niños"]
+    description: str = Field(min_length=1, max_length=5000)
+    image_data_url: str = Field(min_length=1, max_length=11_000_000)
 
 
 class OrderItemRequest(BaseModel):
@@ -103,8 +111,8 @@ class StoreProfileRequest(BaseModel):
     contact_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     phone: str = Field(min_length=7, max_length=32)
-    city: str = Field(min_length=2, max_length=80)
-    state: str = Field(min_length=2, max_length=24)
+    city: str = Field(default="", max_length=80)
+    state: str = Field(default="", max_length=24)
     instagram_url: str = Field(min_length=8, max_length=220)
     hero_image_url: str = Field(min_length=8, max_length=500)
     hero_image_data_url: str | None = None
@@ -202,7 +210,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=str(uploads_path()), check_dir=False), name="uploads")
+async def serve_uploads(scope, receive, send):
+    # Resolve the same configured storage directory used when saving photos.
+    await StaticFiles(directory=str(uploads_path()), check_dir=False)(scope, receive, send)
+
+
+app.mount("/uploads", serve_uploads, name="uploads")
 
 
 @app.get("/health")
@@ -214,7 +227,7 @@ def health_check() -> dict[str, str]:
 def products(
     category: str | None = None,
     size: str | None = None,
-    q: str | None = Query(default=None, min_length=2),
+    q: str | None = Query(default=None, min_length=1),
     connection=Depends(get_connection),
 ):
     return list_products(connection, category=category, size=size, query=q)
@@ -224,7 +237,7 @@ def products(
 def product_detail(product_id: int, connection=Depends(get_connection)):
     product = get_product(connection, product_id)
     if product is None:
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(status_code=404, detail="Prenda no encontrada")
     return product
 
 
@@ -269,6 +282,25 @@ def admin_update_store_profile(payload: StoreProfileRequest, connection=Depends(
 @app.get("/api/admin/products/inventory", response_model=list[ProductInventoryResponse])
 def admin_product_inventory(connection=Depends(get_connection)):
     return list_product_inventory(connection)
+
+
+@app.post("/api/admin/products", response_model=ProductResponse, status_code=201)
+def admin_create_product(payload: CatalogProductRequest, connection=Depends(get_connection)):
+    name, description = payload.name.strip(), payload.description.strip()
+    if not name or not description:
+        raise HTTPException(status_code=422, detail="Escribe el nombre y la descripción de la prenda.")
+    image_url = _save_upload(payload.image_data_url, prefix="catalogo")
+    try:
+        return create_catalog_product(
+            connection,
+            name=name,
+            category=payload.category,
+            description=description,
+            image_url=image_url,
+        )
+    except Exception:
+        (uploads_path() / Path(image_url).name).unlink(missing_ok=True)
+        raise
 
 
 @app.get("/api/admin/model-shots", response_model=list[ModelShotResponse])
@@ -350,23 +382,25 @@ def _save_upload(data_url: str, *, prefix: str) -> str:
     }
     header, separator, encoded = data_url.partition(",")
     if not separator or not header.startswith("data:") or ";base64" not in header:
-        raise HTTPException(status_code=400, detail="Image must be a base64 data URL.")
+        raise HTTPException(status_code=400, detail="La imagen debe estar codificada en base64.")
 
     content_type = header.removeprefix("data:").split(";", 1)[0]
     extension = accepted_types.get(content_type)
     if extension is None:
-        raise HTTPException(status_code=400, detail="Use a JPG, PNG, or WebP image.")
+        raise HTTPException(status_code=400, detail="Usa una imagen JPG, PNG o WebP.")
 
     try:
         image_bytes = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="Image data is not valid base64.") from exc
+        raise HTTPException(status_code=400, detail="No se pudo leer la imagen.") from exc
+
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="La imagen está vacía.")
 
     if len(image_bytes) > 8_000_000:
-        raise HTTPException(status_code=413, detail="Image must be smaller than 8 MB.")
+        raise HTTPException(status_code=413, detail="La imagen debe tener menos de 8 MB.")
 
-    digest = hashlib.sha256(image_bytes).hexdigest()[:12]
-    filename = f"{prefix}-{int(time.time())}-{digest}.{extension}"
+    filename = f"{prefix}-{uuid4().hex}.{extension}"
     uploads_path().mkdir(parents=True, exist_ok=True)
     (uploads_path() / filename).write_bytes(image_bytes)
     return f"/uploads/{filename}"

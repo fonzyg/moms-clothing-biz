@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
 
@@ -18,19 +18,49 @@ afterEach(() => {
 test("renders fallback catalog when the API is offline", async () => {
   render(<App />);
 
-  expect(await screen.findByText("Linen Wrap Blouse")).toBeInTheDocument();
-  expect(screen.getByText("Weekend Denim Jacket")).toBeInTheDocument();
+  expect(await screen.findByText("Blusa cruzada de lino")).toBeInTheDocument();
+  expect(screen.getByText("Chamarra de mezclilla")).toBeInTheDocument();
+  expect(screen.queryByText(/Salt Lake City/)).not.toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Niños" })).toBeInTheDocument();
+});
+
+test("publishes an uploaded photo with its category and freeform description", async () => {
+  const user = userEvent.setup();
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === "/api/admin/products" && init?.method === "POST") {
+      const body = JSON.parse(String(init.body));
+      return jsonResponse({ id: 7, ...body, image_url: "/uploads/catalogo.png" });
+    }
+    throw new Error("API unavailable");
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState({}, "", "/admin");
+  render(<App />);
+  await user.type(screen.getByLabelText("Nombre de la prenda"), "Playera infantil");
+  await user.selectOptions(screen.getByLabelText("Categoría de la prenda"), "Niños");
+  await user.type(screen.getByLabelText("Descripción de la prenda"), "Talla: 6\nPrecio: $150 MXN");
+  await user.upload(screen.getByLabelText("Foto de la prenda"), new File(["photo"], "playera.png", { type: "image/png" }));
+  expect(await screen.findByAltText("Vista previa de la prenda")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Publicar prenda" })).toBeEnabled());
+  expect(screen.getByLabelText("Foto de la prenda")).toBeValid();
+  await user.click(screen.getByRole("button", { name: "Publicar prenda" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Prenda publicada: Playera infantil");
+  const publishCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/admin/products");
+  expect(JSON.parse(String(publishCall?.[1]?.body))).toEqual({
+    name: "Playera infantil", category: "Niños", description: "Talla: 6\nPrecio: $150 MXN",
+    image_data_url: expect.stringMatching(/^data:image\/png;base64,/)
+  });
 });
 
 test("filters the catalog without size selectors or checkout", async () => {
   const user = userEvent.setup();
   render(<App />);
 
-  await screen.findByText("Linen Wrap Blouse");
-  await user.selectOptions(screen.getByLabelText("Filter by category"), "Outerwear");
+  await screen.findByText("Blusa cruzada de lino");
+  await user.selectOptions(screen.getByLabelText("Filtrar por categoría"), "Hombre");
 
-  expect(await screen.findByText("Weekend Denim Jacket")).toBeInTheDocument();
-  expect(screen.queryByText("Linen Wrap Blouse")).not.toBeInTheDocument();
+  expect(await screen.findByText("Cárdigan largo")).toBeInTheDocument();
+  expect(screen.queryByText("Blusa cruzada de lino")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Filter by size")).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/Choose .* variant/)).not.toBeInTheDocument();
   expect(screen.queryByTitle("Add to bag")).not.toBeInTheDocument();
@@ -65,21 +95,21 @@ test("uses description text for sizes and prices", async () => {
 test("links inquiries to the configured WhatsApp number", async () => {
   vi.stubEnv("VITE_WHATSAPP_NUMBER", "+52 55 1234 5678");
   render(<App />);
-  expect(screen.getByRole("link", { name: "Contact us on WhatsApp" }).getAttribute("href"))
+  expect(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }).getAttribute("href"))
     .toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
 });
 
 test("does not send inquiries to a placeholder number", () => {
   vi.stubEnv("VITE_WHATSAPP_NUMBER", "");
   render(<App />);
-  expect(screen.queryByRole("link", { name: "Contact us on WhatsApp" })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Store contact information")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Escríbenos por WhatsApp" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Información de contacto")).not.toBeInTheDocument();
 });
 
 test("uses the account's share link without adding a phone number", () => {
   vi.stubEnv("VITE_WHATSAPP_URL", "https://wa.me/message/TESTLINK");
   render(<App />);
-  expect(screen.getByRole("link", { name: "Contact us on WhatsApp" }))
+  expect(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }))
     .toHaveAttribute("href", "https://wa.me/message/TESTLINK");
 });
 
@@ -87,7 +117,7 @@ test("rejects untrusted share links instead of falling back to a phone number", 
   vi.stubEnv("VITE_WHATSAPP_URL", "https://example.com/not-whatsapp");
   vi.stubEnv("VITE_WHATSAPP_NUMBER", "525512345678");
   render(<App />);
-  expect(screen.queryByRole("link", { name: "Contact us on WhatsApp" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Escríbenos por WhatsApp" })).not.toBeInTheDocument();
 });
 
 test("admin dashboard saves contact info changes", async () => {
@@ -119,21 +149,21 @@ test("admin dashboard saves contact info changes", async () => {
       });
     }
     if (url.includes("/filters")) {
-      return jsonResponse({ categories: ["Outerwear"], sizes: ["S", "M", "L"] });
+      return jsonResponse({ categories: ["Hombre"], sizes: ["S", "M", "L"] });
     }
     return jsonResponse([]);
   });
   vi.stubGlobal("fetch", fetchMock);
   window.history.replaceState({}, "", "/admin");
   render(<App />);
-  await screen.findByLabelText("Business name");
-  await user.clear(screen.getByLabelText("Business name"));
-  await user.type(screen.getByLabelText("Business name"), "Maria's Closet");
-  await user.clear(screen.getByLabelText("Profile phone"));
-  await user.type(screen.getByLabelText("Profile phone"), "801-555-0199");
-  await user.click(screen.getByRole("button", { name: "Save profile" }));
+  await screen.findByLabelText("Nombre del negocio");
+  await user.clear(screen.getByLabelText("Nombre del negocio"));
+  await user.type(screen.getByLabelText("Nombre del negocio"), "Maria's Closet");
+  await user.clear(screen.getByLabelText("Teléfono de contacto"));
+  await user.type(screen.getByLabelText("Teléfono de contacto"), "801-555-0199");
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
 
-  expect(await screen.findByText("Saved Maria's Closet")).toBeInTheDocument();
+  expect(await screen.findByText("Perfil guardado: Maria's Closet")).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith(
     "/api/admin/store-profile",
     expect.objectContaining({ method: "PUT" })
@@ -207,10 +237,10 @@ test("admin generates a stock-aware model shot", async () => {
   vi.stubGlobal("fetch", fetchMock);
   window.history.replaceState({}, "", "/admin");
   render(<App />);
-  expect(await screen.findByText("Premium catalog render")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Generate model shot" }));
+  expect((await screen.findAllByText("Alta calidad"))[0]).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Generar foto con modelo" }));
 
-  expect(await screen.findByText("Premium catalog render ready for Tailored Work Trouser")).toBeInTheDocument();
+  expect(await screen.findByText("Foto lista: Tailored Work Trouser")).toBeInTheDocument();
 });
 
 function jsonResponse(payload: unknown) {

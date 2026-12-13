@@ -3,54 +3,54 @@ INSERT OR IGNORE INTO products
 VALUES
     (
         'linen-wrap-blouse',
-        'Linen Wrap Blouse',
-        'Tops',
-        'A breathable wrap blouse with a relaxed waist tie and polished drape.',
+        'Blusa cruzada de lino',
+        'Mujer',
+        'Blusa cruzada de lino fresco, con lazo en la cintura y una caída elegante.',
         6400,
         'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80',
         1
     ),
     (
         'weekend-denim-jacket',
-        'Weekend Denim Jacket',
-        'Outerwear',
-        'Midweight denim with roomy pockets and an easy vintage-inspired fit.',
+        'Chamarra de mezclilla',
+        'Mujer',
+        'Chamarra de mezclilla de grosor medio, con bolsillos amplios y un corte cómodo de inspiración vintage.',
         9800,
         'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80',
         1
     ),
     (
         'soft-rib-knit-set',
-        'Soft Rib Knit Set',
-        'Sets',
-        'Coordinated ribbed tank and wide-leg pant set for travel days and errands.',
+        'Conjunto de tejido acanalado',
+        'Mujer',
+        'Conjunto de top sin mangas y pantalón amplio de tejido acanalado, ideal para viajar o salir.',
         11800,
         'https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=900&q=80',
         1
     ),
     (
         'market-day-midi-dress',
-        'Market Day Midi Dress',
-        'Dresses',
-        'A printed midi dress with a flattering square neckline and side pockets.',
+        'Vestido midi estampado',
+        'Mujer',
+        'Vestido midi estampado, con escote cuadrado y bolsillos laterales.',
         8600,
         'https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=900&q=80',
         0
     ),
     (
         'tailored-work-trouser',
-        'Tailored Work Trouser',
-        'Bottoms',
-        'Stretch suiting trousers with a clean front, tapered leg, and all-day comfort.',
+        'Pantalón de vestir',
+        'Mujer',
+        'Pantalón de vestir elástico, con frente liso y pierna ajustada para mayor comodidad durante el día.',
         7400,
         'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=80',
         0
     ),
     (
         'cozy-longline-cardigan',
-        'Cozy Longline Cardigan',
-        'Outerwear',
-        'A textured knit cardigan made for layering over dresses, tees, and tanks.',
+        'Cárdigan largo',
+        'Hombre',
+        'Cárdigan de tejido con textura, ideal para combinar con vestidos, camisetas y tops.',
         7800,
         'https://images.unsplash.com/photo-1520975954732-35dd22299614?auto=format&fit=crop&w=900&q=80',
         0

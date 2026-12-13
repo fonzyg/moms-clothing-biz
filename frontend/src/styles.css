@@ -801,3 +801,20 @@ h2 {
     flex-direction: column;
   }
 }
+
+.catalog-upload-panel {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.catalog-upload-form { max-width: 720px; }
+.catalog-upload-form select {
+  width: 100%;
+  padding: 0.85rem;
+  font: inherit;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.catalog-upload-preview { width: min(100%, 320px); max-height: 360px; object-fit: contain; }
+.empty-catalog { padding: 2rem 0; color: var(--muted); }
