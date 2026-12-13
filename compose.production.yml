@@ -1,0 +1,65 @@
+name: luna-rose
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    environment:
+      STORE_DATABASE_PATH: /app/data/store.db
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN},https://www.${DOMAIN}
+      FASHN_API_KEY: ${FASHN_API_KEY:-}
+      FASHN_MODEL_IMAGE_URL: ${FASHN_MODEL_IMAGE_URL:-}
+      FASHN_TIMEOUT_SECONDS: ${FASHN_TIMEOUT_SECONDS:-120}
+      FASHN_ALLOW_DEMO_FALLBACK: ${FASHN_ALLOW_DEMO_FALLBACK:-false}
+    volumes:
+      - store-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_WHATSAPP_URL: ${VITE_WHATSAPP_URL:-}
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    environment:
+      DOMAIN: ${DOMAIN:?Set the domain}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set the admin password hash}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+volumes:
+  store-data:
+  caddy-data:
+  caddy-config:

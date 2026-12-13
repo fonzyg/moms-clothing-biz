@@ -80,18 +80,21 @@ class OrderResponse(BaseModel):
     items: list[dict]
 
 
-class StoreProfileResponse(BaseModel):
+class PublicStoreProfileResponse(BaseModel):
     id: int
     business_name: str
     tagline: str
-    contact_name: str
-    email: EmailStr
-    phone: str
     city: str
     state: str
     instagram_url: str
     hero_image_url: str
     updated_at: str
+
+
+class StoreProfileResponse(PublicStoreProfileResponse):
+    contact_name: str
+    email: EmailStr
+    phone: str
 
 
 class StoreProfileRequest(BaseModel):
@@ -233,8 +236,13 @@ def filters(connection=Depends(get_connection)) -> dict[str, list[str]]:
     }
 
 
-@app.get("/api/store-profile", response_model=StoreProfileResponse)
+@app.get("/api/store-profile", response_model=PublicStoreProfileResponse)
 def store_profile(connection=Depends(get_connection)):
+    return get_store_profile(connection)
+
+
+@app.get("/api/admin/store-profile", response_model=StoreProfileResponse)
+def admin_store_profile(connection=Depends(get_connection)):
     return get_store_profile(connection)
 
 

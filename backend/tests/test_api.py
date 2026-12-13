@@ -87,13 +87,18 @@ def test_admin_profile_endpoint_updates_contact_info_and_picture(monkeypatch):
                     "hero_image_data_url": tiny_png,
                 },
             )
-            saved = client.get("/api/store-profile")
+            saved = client.get("/api/admin/store-profile")
+            public = client.get("/api/store-profile")
 
         assert response.status_code == 200
         payload = response.json()
         assert payload["business_name"] == "Maria's Closet"
         assert payload["hero_image_url"].startswith("/uploads/profile-")
         assert saved.json()["phone"] == "801-555-0199"
+        assert public.status_code == 200
+        assert "phone" not in public.json()
+        assert "email" not in public.json()
+        assert "contact_name" not in public.json()
     finally:
         db_path.unlink(missing_ok=True)
 

@@ -180,13 +180,20 @@ export async function fetchFilters(): Promise<{ categories: string[]; sizes: str
   }
 }
 
-export async function fetchStoreProfile(): Promise<StoreProfile> {
+export async function fetchStoreProfile(admin = false): Promise<StoreProfile> {
   try {
-    const response = await fetch(`${API_BASE_URL}/store-profile`);
+    const response = await fetch(`${API_BASE_URL}/${admin ? "admin/" : ""}store-profile`);
     if (!response.ok) {
       throw new Error("Could not load store profile");
     }
-    return (await response.json()) as StoreProfile;
+    const profile = (await response.json()) as Partial<StoreProfile>;
+    return {
+      ...defaultStoreProfile,
+      ...profile,
+      contact_name: profile.contact_name ?? "",
+      email: profile.email ?? "",
+      phone: profile.phone ?? ""
+    };
   } catch {
     return defaultStoreProfile;
   }

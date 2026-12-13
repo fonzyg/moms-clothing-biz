@@ -1,0 +1,120 @@
+# Luna & Rose Boutique on DigitalOcean
+
+This deployment runs the React catalog, FastAPI backend, and Caddy on one
+Droplet. Only Caddy publishes ports 80 and 443. SQLite, uploaded images, and
+TLS certificates use Docker volumes that survive normal rebuilds and restarts.
+
+The storefront has no cart, checkout, variant selectors, or size filters.
+Put sizes and prices directly in each product's description. WhatsApp contact
+is disabled until an optional share link is configured.
+
+## Initial setup
+
+On the Ubuntu 24.04 Droplet, install the prerequisites if they are not installed:
+
+```bash
+apt-get update
+apt-get install -y git docker.io docker-compose-v2
+systemctl enable --now docker
+```
+
+In Cloudflare DNS, configure these records, initially using **DNS only**:
+
+| Type | Name | Target |
+| --- | --- | --- |
+| A | `@` | The Droplet's public IPv4 |
+| CNAME | `www` | `lunaandroseboutique.store` |
+
+Allow inbound TCP 80/443 and keep SSH access available in any host or
+DigitalOcean firewall. Caddy obtains and renews HTTPS certificates after DNS
+points to the Droplet. If Cloudflare proxying is enabled later, use Full (strict)
+TLS mode.
+
+For the current deployment branch, run:
+
+```bash
+cd /opt/luna-rose
+git fetch origin
+git switch codex/whatsapp-catalog
+git pull --ff-only
+bash scripts/setup-production.sh
+```
+
+Setup asks for the domain and an admin password. It stores only the password
+hash in a server-local `.env.production` file with owner-only permissions.
+This file is ignored by Git and Docker builds. Setup does not ask for or
+publish a WhatsApp number or link.
+
+The site is available at the root domain once HTTPS is ready. The owner
+dashboard is at `/admin`, with username `owner` and the chosen password.
+The dashboard, admin APIs, and analytics are password protected. Legacy order
+creation endpoints return 404 at the public proxy.
+
+## Verify the running site
+
+```bash
+docker compose --env-file .env.production -f compose.production.yml ps
+curl --fail https://lunaandroseboutique.store/health
+curl --fail https://lunaandroseboutique.store/api/products
+curl -I https://lunaandroseboutique.store/admin
+```
+
+The first two HTTP checks should return 200; the unauthenticated admin check
+should return 401. A domain still pointing elsewhere or blocked ports will
+prevent certificate issuance. Container logs help identify startup issues:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yml logs --tail=80
+```
+
+## Update the deployment
+
+```bash
+cd /opt/luna-rose
+bash scripts/deploy.sh
+```
+
+The deploy script uses the current branch unless a branch is supplied, takes
+a backup, validates configuration, and rebuilds the containers. It stops if
+tracked server files have local changes or the update cannot fast-forward.
+
+## GitHub automatic deployments
+
+The deployment workflow runs tests and the frontend build, then deploys pushes
+to `main`. Activate it after initial setup and after merging the deployment
+branch into `main`. Add these GitHub Actions repository secrets:
+
+- `DEPLOY_HOST`: the Droplet's public IPv4.
+- `DEPLOY_USER`: the SSH deployment user.
+- `DEPLOY_SSH_KEY`: a separate SSH private key authorized for deployment.
+- `DEPLOY_KNOWN_HOSTS`: the verified SSH host-key entry from your trusted
+  connection to this Droplet.
+
+Use a dedicated deployment key rather than your personal SSH key. The workflow
+verifies the server's host key and does not bypass host-key checking. Until
+the secrets are configured, automatic deployment is not active.
+
+## Backups
+
+Initial setup makes a backup and schedules a daily backup at 03:17 in the
+server's timezone. Archives are stored under `/var/backups/luna-rose` with
+owner-only access. Each includes an online-consistent SQLite snapshot and
+uploaded images. Backups also run before deployments.
+
+These backups are on the same Droplet. Copy them off-server or enable a
+separate backup service for recovery after a whole-server loss. Monitor disk
+usage and manage archive retention. Docker volumes persist across normal
+container updates; do not use `docker compose down --volumes` on live data.
+
+## Enable WhatsApp later
+
+Edit the server-local `.env.production` and set `VITE_WHATSAPP_URL` to the
+HTTPS share link copied from WhatsApp. Then rebuild with:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yml up --build --detach
+```
+
+Phone-number share links expose the number in their URL. If an active
+username-based share link is available in your account, that link can be used
+instead. The frontend accepts WhatsApp share links and rejects other hosts.

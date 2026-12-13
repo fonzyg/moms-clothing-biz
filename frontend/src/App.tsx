@@ -50,11 +50,11 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchStoreProfile().then((payload) => {
+    fetchStoreProfile(isAdmin).then((payload) => {
       setProfile(payload);
       setProfileForm(toProfilePayload(payload));
     });
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchFilters().then((payload) => {
@@ -174,10 +174,21 @@ export default function App() {
 }
 
 function ContactStrip() {
+  const shareLink = (import.meta.env.VITE_WHATSAPP_URL ?? "").trim();
   const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/[\s()+-]/g, "");
-  const whatsappUrl = /^[1-9]\d{7,14}$/.test(number)
+  let whatsappUrl = /^[1-9]\d{7,14}$/.test(number)
     ? `https://wa.me/${number}?text=${encodeURIComponent("Hi! I'm interested in a piece from Luna & Rose Boutique.")}`
     : undefined;
+  if (shareLink) {
+    try {
+      const url = new URL(shareLink);
+      whatsappUrl = url.protocol === "https:" && ["wa.me", "api.whatsapp.com"].includes(url.hostname)
+        && !url.username && !url.password ? url.href : undefined;
+    } catch {
+      whatsappUrl = undefined;
+    }
+  }
+  if (!whatsappUrl) return null;
 
   return (
     <section className="contact-strip" aria-label="Store contact information">

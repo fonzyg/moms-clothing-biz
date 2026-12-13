@@ -6,3 +6,7 @@ backend/.ruff_cache
 frontend/node_modules
 frontend/dist
 *.tsbuildinfo
+.env
+.env.*
+!*.example
+backend/.test-data

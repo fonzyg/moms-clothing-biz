@@ -1,4 +1,12 @@
-# Mom's Clothing Biz
+# Luna & Rose Boutique
+
+A simple clothing catalog: product pictures and descriptions, with sizes and
+prices written in the description. The public storefront has no cart,
+checkout, size selectors, or online payments. Optional WhatsApp contact can
+be enabled later; it is disabled in the initial production setup.
+
+For the DigitalOcean Droplet, HTTPS, admin login, backups, and GitHub update
+instructions, see [the production deployment guide](deploy/README.md).
 
 A full-stack clothing storefront built to fill the SWE I portfolio gaps recruiters often filter on:
 
@@ -11,9 +19,9 @@ A full-stack clothing storefront built to fill the SWE I portfolio gaps recruite
 
 ## Features
 
-- Product catalog with category, size, and search filters.
-- Product variants with stock counts.
-- Cart and checkout flow.
+- Product catalog with category and search filters.
+- Product photos and freeform descriptions.
+- An optional WhatsApp contact link configured at build time.
 - Admin dashboard for updating store contact info and the storefront photo.
 - Admin model-shot generator that turns product/clothing images into on-model listing shots using stock-based quality tiers and a real provider hook.
 - Python API that persists customers, orders, and order items.

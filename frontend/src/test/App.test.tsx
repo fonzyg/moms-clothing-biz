@@ -73,6 +73,21 @@ test("does not send inquiries to a placeholder number", () => {
   vi.stubEnv("VITE_WHATSAPP_NUMBER", "");
   render(<App />);
   expect(screen.queryByRole("link", { name: "Contact us on WhatsApp" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Store contact information")).not.toBeInTheDocument();
+});
+
+test("uses the account's share link without adding a phone number", () => {
+  vi.stubEnv("VITE_WHATSAPP_URL", "https://wa.me/message/TESTLINK");
+  render(<App />);
+  expect(screen.getByRole("link", { name: "Contact us on WhatsApp" }))
+    .toHaveAttribute("href", "https://wa.me/message/TESTLINK");
+});
+
+test("rejects untrusted share links instead of falling back to a phone number", () => {
+  vi.stubEnv("VITE_WHATSAPP_URL", "https://example.com/not-whatsapp");
+  vi.stubEnv("VITE_WHATSAPP_NUMBER", "525512345678");
+  render(<App />);
+  expect(screen.queryByRole("link", { name: "Contact us on WhatsApp" })).not.toBeInTheDocument();
 });
 
 test("admin dashboard saves contact info changes", async () => {
