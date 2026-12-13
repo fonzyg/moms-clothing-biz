@@ -18,7 +18,15 @@ Entra a `https://lunaandroseboutique.store/admin` con el usuario `owner` y la co
 5. Revisa la foto y pulsa **Publicar prenda**.
 6. Abre **Ver catálogo** para comprobar el resultado.
 
-Cada publicación tiene una foto. Puedes repetir estos pasos para publicar más prendas. No hay selectores de talla, carrito ni pagos en línea. WhatsApp continúa desactivado.
+Cada publicación tiene una foto. Puedes repetir estos pasos para publicar más prendas. No hay selectores de talla, carrito ni pagos en línea.
+
+## Perfil, portada y contacto
+
+El formulario **Perfil de la tienda** cambia el nombre, la descripción y la portada del sitio. **Subir foto de portada** permite elegir una imagen de tu computadora; no necesitas escribir un enlace de imagen. Después de subirla, pulsa **Guardar perfil**.
+
+**Facebook (opcional)** muestra un enlace debajo del nombre de la boutique cuando guardas una dirección válida. **WhatsApp (opcional)** muestra el enlace de contacto que pegues desde WhatsApp. Ambos campos comienzan vacíos. Déjalos vacíos y guarda para ocultarlos. No necesitas cambiar GitHub ni reconstruir la web para actualizar estos enlaces.
+
+El nombre de contacto y el correo se conservan en el área privada. No aparecen en el catálogo público. Las fotos de prendas se publican desde el formulario separado **Publicar una prenda**.
 
 Las fotos y las descripciones se guardan en el volumen persistente del servidor y se incluyen en las copias de seguridad diarias. Subir prendas no requiere hacer un commit ni reconstruir la web.
 

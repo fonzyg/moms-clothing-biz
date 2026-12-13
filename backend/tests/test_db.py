@@ -103,6 +103,23 @@ class StoreDatabaseTest(unittest.TestCase):
         self.assertGreaterEqual(len(product["variants"]), 1)
         self.assertIn("stock_quantity", product["variants"][0])
 
+    def test_contact_migration_preserves_existing_profile_and_can_run_twice(self) -> None:
+        from app.db import _migrate_store_contacts
+
+        legacy = connect(":memory:")
+        try:
+            legacy.execute("CREATE TABLE store_profile (id INTEGER PRIMARY KEY, business_name TEXT)")
+            legacy.execute("INSERT INTO store_profile VALUES (1, 'Mi tienda')")
+            legacy.commit()
+            _migrate_store_contacts(legacy)
+            _migrate_store_contacts(legacy)
+            profile = legacy.execute("SELECT * FROM store_profile").fetchone()
+            self.assertEqual("Mi tienda", profile["business_name"])
+            self.assertEqual("", profile["facebook_url"])
+            self.assertEqual("", profile["whatsapp_url"])
+        finally:
+            legacy.close()
+
     def test_create_order_persists_customer_items_and_updates_stock(self) -> None:
         before = self.connection.execute(
             "SELECT stock_quantity FROM variants WHERE id = 1"

@@ -18,9 +18,6 @@ if [ ! -f .env.production ]; then
     exit 1
   fi
 
-  # Contact integration is deferred. No personal number is added by setup.
-  whatsapp_url=""
-
   docker pull caddy:2-alpine
   read -r -s -p "Choose the admin password (login name: owner): " admin_password
   printf '\n'
@@ -32,8 +29,8 @@ if [ ! -f .env.production ]; then
   fi
   admin_hash=$(printf '%s' "$admin_password" | docker run --rm -i caddy:2-alpine caddy hash-password)
   unset admin_password admin_confirmation
-  printf "DOMAIN=%s\nVITE_WHATSAPP_URL='%s'\nADMIN_PASSWORD_HASH='%s'\n" \
-    "$domain" "$whatsapp_url" "$admin_hash" >.env.production
+  printf "DOMAIN=%s\nADMIN_PASSWORD_HASH='%s'\n" \
+    "$domain" "$admin_hash" >.env.production
   chmod 600 .env.production
   unset admin_hash
 fi

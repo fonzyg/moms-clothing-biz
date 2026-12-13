@@ -36,6 +36,8 @@ class StoreProfileUpdate:
     state: str
     instagram_url: str
     hero_image_url: str
+    facebook_url: str = ""
+    whatsapp_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -78,6 +80,15 @@ def initialize_database(connection: sqlite3.Connection) -> None:
     if _table_count(connection, "store_profile") == 0:
         _insert_default_store_profile(connection)
     _migrate_spanish_catalog(connection)
+    _migrate_store_contacts(connection)
+
+
+def _migrate_store_contacts(connection: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(store_profile)")}
+    with connection:
+        for column in ("facebook_url", "whatsapp_url"):
+            if column not in columns:
+                connection.execute(f"ALTER TABLE store_profile ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
 
 def _migrate_spanish_catalog(connection: sqlite3.Connection) -> None:
@@ -524,6 +535,8 @@ def get_store_profile(connection: sqlite3.Connection) -> dict[str, Any]:
             city,
             state,
             instagram_url,
+            facebook_url,
+            whatsapp_url,
             hero_image_url,
             updated_at
         FROM store_profile
@@ -550,6 +563,8 @@ def update_store_profile(connection: sqlite3.Connection, profile: StoreProfileUp
                 city = :city,
                 state = :state,
                 instagram_url = :instagram_url,
+                facebook_url = :facebook_url,
+                whatsapp_url = :whatsapp_url,
                 hero_image_url = :hero_image_url,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = 1
@@ -563,6 +578,8 @@ def update_store_profile(connection: sqlite3.Connection, profile: StoreProfileUp
                 "city": profile.city,
                 "state": profile.state.upper(),
                 "instagram_url": profile.instagram_url,
+                "facebook_url": profile.facebook_url,
+                "whatsapp_url": profile.whatsapp_url,
                 "hero_image_url": profile.hero_image_url,
             },
         )

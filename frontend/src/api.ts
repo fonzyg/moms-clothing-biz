@@ -151,10 +151,11 @@ export const defaultStoreProfile: StoreProfile = {
   tagline: "Prendas seleccionadas con cariño para tu día a día.",
   contact_name: "María",
   email: "hello@momsclothingbiz.com",
-  phone: "(801) 555-0148",
+  phone: "",
   city: "",
   state: "",
-  instagram_url: "https://instagram.com/momsclothingbiz",
+  facebook_url: "",
+  whatsapp_url: "",
   hero_image_url: "https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1800&q=80",
   updated_at: "Sin guardar"
 };

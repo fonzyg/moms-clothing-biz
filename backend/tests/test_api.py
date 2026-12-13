@@ -134,6 +134,8 @@ def test_admin_profile_endpoint_updates_contact_info_and_picture(monkeypatch):
                     "city": "Murray",
                     "state": "UT",
                     "instagram_url": "https://instagram.com/mariascloset",
+                    "facebook_url": "https://www.facebook.com/mariascloset",
+                    "whatsapp_url": "https://wa.me/message/TESTLINK",
                     "hero_image_url": "/uploads/old-profile.png",
                     "hero_image_data_url": tiny_png,
                 },
@@ -150,8 +152,27 @@ def test_admin_profile_endpoint_updates_contact_info_and_picture(monkeypatch):
         assert "phone" not in public.json()
         assert "email" not in public.json()
         assert "contact_name" not in public.json()
+        assert public.json()["facebook_url"] == "https://www.facebook.com/mariascloset"
+        assert public.json()["whatsapp_url"] == "https://wa.me/message/TESTLINK"
     finally:
         db_path.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("field", ["facebook_url", "whatsapp_url"])
+def test_contact_links_are_optional_and_reject_other_destinations(field):
+    from pydantic import ValidationError
+
+    from app.main import StoreProfileRequest
+
+    profile = {
+        "business_name": "Luna & Rose Boutique", "tagline": "Prendas seleccionadas con cariño.",
+        "contact_name": "María", "email": "maria@example.com", "hero_image_url": "/uploads/portada.png",
+    }
+    assert getattr(StoreProfileRequest(**profile), field) == ""
+    with pytest.raises(ValidationError):
+        StoreProfileRequest(**profile, **{field: "https://example.com/no"})
+    with pytest.raises(ValidationError):
+        StoreProfileRequest(**profile, **{field: "javascript:alert(1)"})
 
 
 def test_admin_model_shot_endpoint_uses_inventory_quality(monkeypatch):

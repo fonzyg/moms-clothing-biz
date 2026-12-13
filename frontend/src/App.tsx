@@ -2,6 +2,7 @@ import { ChangeEvent, CSSProperties, FormEvent, useEffect, useState } from "reac
 import type { Dispatch, SetStateAction } from "react";
 import {
   Camera,
+  Facebook,
   MessageCircle,
   Save,
   Search,
@@ -84,13 +85,18 @@ export default function App() {
       <header className="shop-header" style={heroStyle}>
         <div>
           <h1>{profile.business_name}</h1>
+          {contactLink(profile.facebook_url, "facebook") && (
+            <a className="facebook-link" href={contactLink(profile.facebook_url, "facebook")} target="_blank" rel="noopener noreferrer">
+              <Facebook aria-hidden="true" /> Síguenos en Facebook
+            </a>
+          )}
           <p className="intro">{profile.tagline}</p>
         </div>
       </header>
 
       {!isAdmin ? (
         <>
-          <ContactStrip />
+          <ContactStrip shareLink={profile.whatsapp_url} />
           <section className="toolbar" aria-label="Filtros del catálogo">
             <label className="search-field">
               <Search aria-hidden="true" />
@@ -169,21 +175,8 @@ export default function App() {
   );
 }
 
-function ContactStrip() {
-  const shareLink = (import.meta.env.VITE_WHATSAPP_URL ?? "").trim();
-  const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/[\s()+-]/g, "");
-  let whatsappUrl = /^[1-9]\d{7,14}$/.test(number)
-    ? `https://wa.me/${number}?text=${encodeURIComponent("¡Hola! Me interesa una prenda de Luna & Rose Boutique.")}`
-    : undefined;
-  if (shareLink) {
-    try {
-      const url = new URL(shareLink);
-      whatsappUrl = url.protocol === "https:" && ["wa.me", "api.whatsapp.com"].includes(url.hostname)
-        && !url.username && !url.password ? url.href : undefined;
-    } catch {
-      whatsappUrl = undefined;
-    }
-  }
+function ContactStrip({ shareLink }: { shareLink: string }) {
+  const whatsappUrl = contactLink(shareLink, "whatsapp");
   if (!whatsappUrl) return null;
 
   return (
@@ -285,6 +278,13 @@ function AdminDashboard({
             />
           </label>
           <label>
+            Facebook (opcional)
+            <input aria-label="Facebook (opcional)" type="url" value={form.facebook_url}
+              placeholder="https://www.facebook.com/tu-pagina"
+              onChange={(event) => updateField("facebook_url", event.target.value)} />
+            <small>Déjalo vacío para ocultar el enlace en la tienda.</small>
+          </label>
+          <label>
             Descripción de la tienda
             <textarea
               aria-label="Descripción de la tienda"
@@ -314,40 +314,19 @@ function AdminDashboard({
                 value={form.email}
               />
             </label>
-            <label>
-              Teléfono
-              <input
-                aria-label="Teléfono de contacto"
-                onChange={(event) => updateField("phone", event.target.value)}
-                required
-                value={form.phone}
-              />
+            <label>WhatsApp (opcional)
+              <input aria-label="WhatsApp (opcional)" type="url" value={form.whatsapp_url}
+                placeholder="https://wa.me/..."
+                onChange={(event) => updateField("whatsapp_url", event.target.value)} />
+              <small>Pega tu enlace de contacto de WhatsApp. Déjalo vacío para ocultarlo.</small>
             </label>
           </div>
-          <label>
-            Instagram
-            <input
-              aria-label="Instagram"
-              onChange={(event) => updateField("instagram_url", event.target.value)}
-              required
-              type="url"
-              value={form.instagram_url}
-            />
-          </label>
-          <label>
-            Enlace de la foto
-            <input
-              aria-label="Enlace de la foto"
-              onChange={(event) => updateField("hero_image_url", event.target.value)}
-              required
-              value={form.hero_image_url}
-            />
-          </label>
           <label className="file-picker">
             <Camera aria-hidden="true" />
-            Subir foto
-            <input accept="image/jpeg,image/png,image/webp" aria-label="Subir foto" onChange={handleImageChange} type="file" />
+            Subir foto de portada
+            <input accept="image/jpeg,image/png,image/webp" aria-label="Subir foto de portada" onChange={handleImageChange} type="file" />
           </label>
+          <p>Esta imagen aparece detrás del nombre de la tienda. Al subirla, el enlace se crea automáticamente.</p>
 
           {error && <p className="form-error">{error}</p>}
           {message && <p className="form-success">{message}</p>}
@@ -365,7 +344,6 @@ function AdminDashboard({
             <h3>{form.business_name}</h3>
             <p>{form.tagline}</p>
             <span>{form.contact_name}</span>
-            <span>{form.phone}</span>
             <span>{form.email}</span>
           </div>
         </aside>
@@ -668,10 +646,10 @@ function toProfilePayload(profile: StoreProfile): StoreProfileUpdatePayload {
     tagline: profile.tagline,
     contact_name: profile.contact_name,
     email: profile.email,
-    phone: profile.phone,
     city: profile.city,
     state: profile.state,
-    instagram_url: profile.instagram_url,
+    facebook_url: profile.facebook_url,
+    whatsapp_url: profile.whatsapp_url,
     hero_image_url: profile.hero_image_url
   };
 }
@@ -687,4 +665,17 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 function qualityLabel(tier: string): string {
   return tier === "premium" ? "Alta calidad" : tier === "balanced" ? "Calidad equilibrada" : "Vista previa rápida";
+}
+
+function contactLink(value: string, service: "facebook" | "whatsapp"): string | undefined {
+  try {
+    const url = new URL(value);
+    const hosts = service === "facebook"
+      ? ["facebook.com", "www.facebook.com", "m.facebook.com", "fb.com", "www.fb.com"]
+      : ["wa.me", "api.whatsapp.com"];
+    return url.protocol === "https:" && hosts.includes(url.hostname) && !url.username && !url.password
+      ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }

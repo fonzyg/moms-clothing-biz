@@ -106,15 +106,10 @@ separate backup service for recovery after a whole-server loss. Monitor disk
 usage and manage archive retention. Docker volumes persist across normal
 container updates; do not use `docker compose down --volumes` on live data.
 
-## Enable WhatsApp later
+## Optional Facebook and WhatsApp links
 
-Edit the server-local `.env.production` and set `VITE_WHATSAPP_URL` to the
-HTTPS share link copied from WhatsApp. Then rebuild with:
+On `/admin`, enter the business links in **Facebook (opcional)** and **WhatsApp (opcional)**, then click **Guardar perfil**. Leave either field blank to hide that link. The saved profile is read from SQLite, so contact changes do not require a GitHub push or a frontend rebuild.
 
-```bash
-docker compose --env-file .env.production -f compose.production.yml up --build --detach
-```
+The Facebook link appears below the business name. The WhatsApp link appears in the contact strip. The frontend and API accept HTTPS links for the corresponding service and reject unrelated destinations. Phone-number share links include the number in the URL; use the share link you intend to make public.
 
-Phone-number share links expose the number in their URL. If an active
-username-based share link is available in your account, that link can be used
-instead. The frontend accepts WhatsApp share links and rejects other hosts.
+For the owner's guide, see [CATALOG.md](CATALOG.md). For the engineering walkthrough, see [ENGINEERING-WALKTHROUGH.md](ENGINEERING-WALKTHROUGH.md).

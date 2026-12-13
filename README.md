@@ -21,7 +21,7 @@ A full-stack clothing storefront built to fill the SWE I portfolio gaps recruite
 
 - Product catalog with category and search filters.
 - Product photos and freeform descriptions.
-- An optional WhatsApp contact link configured at build time.
+- Optional Facebook and WhatsApp links saved from the owner dashboard.
 - Admin dashboard for updating store contact info and the storefront photo.
 - Admin model-shot generator that turns product/clothing images into on-model listing shots using stock-based quality tiers and a real provider hook.
 - Python API that persists customers, orders, and order items.

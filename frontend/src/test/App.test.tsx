@@ -92,32 +92,38 @@ test("uses description text for sizes and prices", async () => {
   expect(screen.queryByText("$999.99")).not.toBeInTheDocument();
 });
 
-test("links inquiries to the configured WhatsApp number", async () => {
-  vi.stubEnv("VITE_WHATSAPP_NUMBER", "+52 55 1234 5678");
+test("shows saved WhatsApp and Facebook links on the public page", async () => {
+  stubContactProfile({ whatsapp_url: "https://wa.me/message/TESTLINK", facebook_url: "https://www.facebook.com/lunarose" });
   render(<App />);
-  expect(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }).getAttribute("href"))
-    .toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
-});
-
-test("does not send inquiries to a placeholder number", () => {
-  vi.stubEnv("VITE_WHATSAPP_NUMBER", "");
-  render(<App />);
-  expect(screen.queryByRole("link", { name: "Escríbenos por WhatsApp" })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Información de contacto")).not.toBeInTheDocument();
-});
-
-test("uses the account's share link without adding a phone number", () => {
-  vi.stubEnv("VITE_WHATSAPP_URL", "https://wa.me/message/TESTLINK");
-  render(<App />);
-  expect(screen.getByRole("link", { name: "Escríbenos por WhatsApp" }))
+  expect(await screen.findByRole("link", { name: "Escríbenos por WhatsApp" }))
     .toHaveAttribute("href", "https://wa.me/message/TESTLINK");
+  expect(screen.getByRole("link", { name: "Síguenos en Facebook" }))
+    .toHaveAttribute("href", "https://www.facebook.com/lunarose");
 });
 
-test("rejects untrusted share links instead of falling back to a phone number", () => {
-  vi.stubEnv("VITE_WHATSAPP_URL", "https://example.com/not-whatsapp");
-  vi.stubEnv("VITE_WHATSAPP_NUMBER", "525512345678");
+test("hides optional contact links when blank", () => {
   render(<App />);
   expect(screen.queryByRole("link", { name: "Escríbenos por WhatsApp" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Síguenos en Facebook" })).not.toBeInTheDocument();
+});
+
+test("does not render untrusted contact links", async () => {
+  stubContactProfile({ whatsapp_url: "https://example.com/not-whatsapp", facebook_url: "javascript:alert(1)" });
+  render(<App />);
+  await screen.findByText("Blusa cruzada de lino");
+  expect(screen.queryByRole("link", { name: "Escríbenos por WhatsApp" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Síguenos en Facebook" })).not.toBeInTheDocument();
+});
+
+test("owner profile uses optional contacts and file uploads without a photo URL field", () => {
+  window.history.replaceState({}, "", "/admin");
+  render(<App />);
+  expect(screen.getByLabelText("Facebook (opcional)")).not.toBeRequired();
+  expect(screen.getByLabelText("WhatsApp (opcional)")).not.toBeRequired();
+  expect(screen.getByLabelText("Subir foto de portada")).toHaveAttribute("type", "file");
+  expect(screen.queryByLabelText("Instagram")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Teléfono de contacto")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Enlace de la foto")).not.toBeInTheDocument();
 });
 
 test("admin dashboard saves contact info changes", async () => {
@@ -159,8 +165,7 @@ test("admin dashboard saves contact info changes", async () => {
   await screen.findByLabelText("Nombre del negocio");
   await user.clear(screen.getByLabelText("Nombre del negocio"));
   await user.type(screen.getByLabelText("Nombre del negocio"), "Maria's Closet");
-  await user.clear(screen.getByLabelText("Teléfono de contacto"));
-  await user.type(screen.getByLabelText("Teléfono de contacto"), "801-555-0199");
+  await user.type(screen.getByLabelText("WhatsApp (opcional)"), "https://wa.me/message/TESTLINK");
   await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
 
   expect(await screen.findByText("Perfil guardado: Maria's Closet")).toBeInTheDocument();
@@ -242,6 +247,13 @@ test("admin generates a stock-aware model shot", async () => {
 
   expect(await screen.findByText("Foto lista: Tailored Work Trouser")).toBeInTheDocument();
 });
+
+function stubContactProfile(links: { facebook_url?: string; whatsapp_url?: string }) {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes("/store-profile")) return jsonResponse(links);
+    throw new Error("API unavailable");
+  }));
+}
 
 function jsonResponse(payload: unknown) {
   return new Response(JSON.stringify(payload), {

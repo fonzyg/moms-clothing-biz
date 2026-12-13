@@ -44,12 +44,13 @@ export type StoreProfile = {
   phone: string;
   city: string;
   state: string;
-  instagram_url: string;
+  facebook_url: string;
+  whatsapp_url: string;
   hero_image_url: string;
   updated_at: string;
 };
 
-export type StoreProfileUpdatePayload = Omit<StoreProfile, "id" | "updated_at"> & {
+export type StoreProfileUpdatePayload = Omit<StoreProfile, "id" | "updated_at" | "phone"> & {
   hero_image_data_url?: string;
 };
 

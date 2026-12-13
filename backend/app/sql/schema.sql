@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS store_profile (
     city TEXT NOT NULL,
     state TEXT NOT NULL,
     instagram_url TEXT NOT NULL,
+    facebook_url TEXT NOT NULL DEFAULT '',
+    whatsapp_url TEXT NOT NULL DEFAULT '',
     hero_image_url TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

@@ -7,12 +7,13 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.db import (
     InventoryError,
@@ -94,7 +95,8 @@ class PublicStoreProfileResponse(BaseModel):
     tagline: str
     city: str
     state: str
-    instagram_url: str
+    facebook_url: str = ""
+    whatsapp_url: str = ""
     hero_image_url: str
     updated_at: str
 
@@ -110,12 +112,26 @@ class StoreProfileRequest(BaseModel):
     tagline: str = Field(min_length=8, max_length=180)
     contact_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
-    phone: str = Field(min_length=7, max_length=32)
+    phone: str = Field(default="", max_length=32)
     city: str = Field(default="", max_length=80)
     state: str = Field(default="", max_length=24)
-    instagram_url: str = Field(min_length=8, max_length=220)
+    instagram_url: str = Field(default="", max_length=220)
+    facebook_url: str = Field(default="", max_length=500)
+    whatsapp_url: str = Field(default="", max_length=500)
     hero_image_url: str = Field(min_length=8, max_length=500)
     hero_image_data_url: str | None = None
+
+    @field_validator("facebook_url", "whatsapp_url")
+    @classmethod
+    def validate_contact_link(cls, value, info):
+        value = value.strip()
+        if not value:
+            return ""
+        url = urlsplit(value)
+        allowed = {"facebook.com", "www.facebook.com", "m.facebook.com", "fb.com", "www.fb.com"} if info.field_name == "facebook_url" else {"wa.me", "api.whatsapp.com"}
+        if url.scheme != "https" or url.hostname not in allowed or url.username or url.password:
+            raise ValueError("Usa un enlace HTTPS válido de Facebook o WhatsApp.")
+        return value
 
 
 class QualityProfileResponse(BaseModel):
@@ -275,6 +291,8 @@ def admin_update_store_profile(payload: StoreProfileRequest, connection=Depends(
         state=payload.state,
         instagram_url=payload.instagram_url,
         hero_image_url=hero_image_url,
+        facebook_url=payload.facebook_url,
+        whatsapp_url=payload.whatsapp_url,
     )
     return update_store_profile(connection, profile)
 
