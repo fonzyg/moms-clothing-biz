@@ -14,6 +14,7 @@ export type Product = {
   price_cents: number;
   image_url: string;
   is_featured: boolean;
+  is_archived?: boolean;
   total_stock: number;
   available_sizes: string[];
   available_colors: string[];
@@ -33,6 +34,10 @@ export type CatalogProductPayload = {
   category: CatalogCategory;
   description: string;
   image_data_url: string;
+};
+
+export type CatalogProductUpdatePayload = Omit<CatalogProductPayload, "image_data_url"> & {
+  image_data_url?: string;
 };
 
 export type StoreProfile = {

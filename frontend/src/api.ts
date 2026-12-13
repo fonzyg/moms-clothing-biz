@@ -1,5 +1,6 @@
 import type {
   CatalogProductPayload,
+  CatalogProductUpdatePayload,
   CheckoutPayload,
   ModelShot,
   ModelShotPayload,
@@ -12,6 +13,28 @@ import type {
 } from "./types";
 
 export const catalogCategories = ["Mujer", "Hombre", "Niños"] as const;
+
+export async function fetchOwnerProducts(): Promise<Product[]> {
+  const response = await fetch(`${API_BASE_URL}/admin/products`);
+  if (!response.ok) throw new Error("No se pudieron cargar las prendas. Recarga la página para iniciar sesión de nuevo.");
+  return (await response.json()) as Product[];
+}
+
+export async function updateCatalogProduct(id: number, payload: CatalogProductUpdatePayload): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/admin/products/${id}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  });
+  if (!response.ok) throw new Error("No se pudo guardar la prenda. Revisa los datos e inténtalo de nuevo.");
+  return (await response.json()) as Product;
+}
+
+export async function setProductArchived(id: number, isArchived: boolean): Promise<Product> {
+  const response = await fetch(`${API_BASE_URL}/admin/products/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_archived: isArchived })
+  });
+  if (!response.ok) throw new Error("No se pudo cambiar la publicación de la prenda. Inténtalo de nuevo.");
+  return (await response.json()) as Product;
+}
 
 export async function createCatalogProduct(payload: CatalogProductPayload): Promise<Product> {
   const response = await fetch(`${API_BASE_URL}/admin/products`, {
@@ -179,6 +202,7 @@ export async function fetchProducts(filters: ProductFilters): Promise<Product[]>
       variants: fallbackProducts.find((fallback) => fallback.id === product.id)?.variants ?? product.variants
     }));
   } catch {
+    if (import.meta.env.PROD) throw new Error("No se pudo cargar el catálogo.");
     return filterFallbackProducts(filters);
   }
 }

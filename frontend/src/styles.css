@@ -822,3 +822,12 @@ h2 {
 .facebook-link { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.8rem; color: var(--accent-strong); font-weight: 600; }
 .facebook-link svg { width: 1.1rem; height: 1.1rem; }
 .admin-form small { color: var(--muted); font-weight: 400; }
+
+.owner-product-list { margin: 2rem 0; }
+.owner-product-row { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.owner-product-row > img { width: 90px; height: 110px; object-fit: cover; }
+.owner-product-details { flex: 1; min-width: 0; }
+.owner-product-details h3 { margin: 0 0 0.4rem; }
+.owner-product-details .description { white-space: pre-line; overflow-wrap: anywhere; }
+.owner-product-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 650px) { .owner-product-row { flex-wrap: wrap; } .owner-product-actions { width: 100%; } }

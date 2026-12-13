@@ -35,6 +35,8 @@ from app.db import (
     list_product_inventory,
     list_products,
     list_sizes,
+    set_product_archived,
+    update_catalog_product,
     update_store_profile,
 )
 from app.fashn import FashnError, generate_fashn_model_shot, is_fashn_configured
@@ -56,17 +58,29 @@ class ProductResponse(BaseModel):
     price_cents: int
     image_url: str
     is_featured: bool
+    is_archived: bool = False
     total_stock: int
     available_sizes: list[str]
     available_colors: list[str]
     variants: list[VariantResponse] | None = None
 
 
-class CatalogProductRequest(BaseModel):
+class CatalogProductDetails(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     category: Literal["Mujer", "Hombre", "Niños"]
     description: str = Field(min_length=1, max_length=5000)
+
+
+class CatalogProductRequest(CatalogProductDetails):
     image_data_url: str = Field(min_length=1, max_length=11_000_000)
+
+
+class CatalogProductUpdateRequest(CatalogProductDetails):
+    image_data_url: str | None = Field(default=None, min_length=1, max_length=11_000_000)
+
+
+class CatalogVisibilityRequest(BaseModel):
+    is_archived: bool
 
 
 class OrderItemRequest(BaseModel):
@@ -302,6 +316,11 @@ def admin_product_inventory(connection=Depends(get_connection)):
     return list_product_inventory(connection)
 
 
+@app.get("/api/admin/products", response_model=list[ProductResponse])
+def admin_list_products(connection=Depends(get_connection)):
+    return list_products(connection, include_archived=True)
+
+
 @app.post("/api/admin/products", response_model=ProductResponse, status_code=201)
 def admin_create_product(payload: CatalogProductRequest, connection=Depends(get_connection)):
     name, description = payload.name.strip(), payload.description.strip()
@@ -319,6 +338,39 @@ def admin_create_product(payload: CatalogProductRequest, connection=Depends(get_
     except Exception:
         (uploads_path() / Path(image_url).name).unlink(missing_ok=True)
         raise
+
+
+@app.put("/api/admin/products/{product_id}", response_model=ProductResponse)
+def admin_update_product(
+    product_id: int, payload: CatalogProductUpdateRequest, connection=Depends(get_connection)
+):
+    existing = get_product(connection, product_id, include_archived=True)
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Prenda no encontrada.")
+    name, description = payload.name.strip(), payload.description.strip()
+    if not name or not description:
+        raise HTTPException(status_code=422, detail="Escribe el nombre y la descripción de la prenda.")
+    image_url = existing["image_url"]
+    if payload.image_data_url:
+        image_url = _save_upload(payload.image_data_url, prefix="catalogo")
+    try:
+        return update_catalog_product(
+            connection, product_id, name=name, category=payload.category,
+            description=description, image_url=image_url,
+        )
+    except Exception:
+        if payload.image_data_url:
+            (uploads_path() / Path(image_url).name).unlink(missing_ok=True)
+        raise
+
+
+@app.patch("/api/admin/products/{product_id}", response_model=ProductResponse)
+def admin_product_visibility(
+    product_id: int, payload: CatalogVisibilityRequest, connection=Depends(get_connection)
+):
+    if get_product(connection, product_id, include_archived=True) is None:
+        raise HTTPException(status_code=404, detail="Prenda no encontrada.")
+    return set_product_archived(connection, product_id, is_archived=payload.is_archived)
 
 
 @app.get("/api/admin/model-shots", response_model=list[ModelShotResponse])

@@ -1,5 +1,8 @@
 name: Deploy catalog to Droplet
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 on:
   push:
     branches: [main]
@@ -24,6 +27,7 @@ jobs:
         working-directory: backend
         run: |
           pip install -r requirements.txt -r requirements-dev.txt
+          ruff check .
           pytest
       - uses: actions/setup-node@v4
         with:
@@ -61,4 +65,5 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           ssh -i "$HOME/.ssh/luna_rose_deploy" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" 'cd /opt/luna-rose && bash scripts/deploy.sh main'
+            -o ClearAllForwardings=yes -o RequestTTY=no \
+            "$DEPLOY_USER@$DEPLOY_HOST" "deploy $GITHUB_SHA"

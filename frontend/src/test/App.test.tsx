@@ -24,6 +24,13 @@ test("renders fallback catalog when the API is offline", async () => {
   expect(screen.getByRole("option", { name: "Niños" })).toBeInTheDocument();
 });
 
+test("production does not show sample inventory when the API is unavailable", async () => {
+  vi.stubEnv("PROD", true);
+  render(<App />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar el catálogo");
+  expect(screen.queryByText("Blusa cruzada de lino")).not.toBeInTheDocument();
+});
+
 test("publishes an uploaded photo with its category and freeform description", async () => {
   const user = userEvent.setup();
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,11 +52,47 @@ test("publishes an uploaded photo with its category and freeform description", a
   expect(screen.getByLabelText("Foto de la prenda")).toBeValid();
   await user.click(screen.getByRole("button", { name: "Publicar prenda" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Prenda publicada: Playera infantil");
-  const publishCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/admin/products");
+  const publishCall = fetchMock.mock.calls.find(([url, init]) => String(url) === "/api/admin/products" && init?.method === "POST");
   expect(JSON.parse(String(publishCall?.[1]?.body))).toEqual({
     name: "Playera infantil", category: "Niños", description: "Talla: 6\nPrecio: $150 MXN",
     image_data_url: expect.stringMatching(/^data:image\/png;base64,/)
   });
+});
+
+test("owner edits, removes and restores an existing product without reuploading its photo", async () => {
+  const user = userEvent.setup();
+  let product = {
+    id: 77, slug: "prenda-prueba", name: "Prenda de prueba", category: "Mujer", description: "Original",
+    image_url: "/uploads/prueba.png", price_cents: 0, is_featured: false, is_archived: false,
+    total_stock: 0, available_sizes: [], available_colors: []
+  };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/admin/products") return jsonResponse([product]);
+    if (url === "/api/admin/products/77") {
+      product = { ...product, ...JSON.parse(String(init?.body)) };
+      return jsonResponse(product);
+    }
+    if (url.includes("/store-profile")) throw new Error("API unavailable");
+    return jsonResponse([]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState({}, "", "/admin");
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Editar" }));
+  await user.clear(screen.getByLabelText("Descripción de la prenda"));
+  await user.type(screen.getByLabelText("Descripción de la prenda"), "Talla L\nPrecio: $200 MXN");
+  await user.selectOptions(screen.getByLabelText("Categoría de la prenda"), "Hombre");
+  await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Prenda actualizada"));
+  expect(product.image_url).toBe("/uploads/prueba.png");
+  expect(product.category).toBe("Hombre");
+  expect(product.description).toBe("Talla L\nPrecio: $200 MXN");
+  await user.click(await screen.findByRole("button", { name: "Retirar" }));
+  await user.click(await screen.findByRole("button", { name: "Volver a publicar" }));
+  expect(await screen.findByRole("button", { name: "Retirar" })).toBeInTheDocument();
+  expect(product.is_archived).toBe(false);
+  expect(fetchMock).toHaveBeenCalledWith("/api/admin/products/77", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ is_archived: true }) }));
 });
 
 test("filters the catalog without size selectors or checkout", async () => {

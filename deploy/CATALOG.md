@@ -30,6 +30,12 @@ El nombre de contacto y el correo se conservan en el área privada. No aparecen 
 
 Las fotos y las descripciones se guardan en el volumen persistente del servidor y se incluyen en las copias de seguridad diarias. Subir prendas no requiere hacer un commit ni reconstruir la web.
 
+## Editar, retirar y volver a publicar
+
+En **Mis prendas**, pulsa **Editar** para cambiar el nombre, la categoría o la descripción. La foto existente se conserva si no eliges otra. Pulsa **Guardar cambios** para aplicar la edición.
+
+**Retirar** oculta una prenda del catálogo público y conserva sus datos y su foto. La verás marcada como **Retirada** en el área privada. Usa **Volver a publicar** para mostrarla otra vez. La retirada es reversible y no borra las fotos ni el historial.
+
 También puedes adjuntar fotos en el chat para recibir ayuda con los nombres, las descripciones y las categorías. Adjuntar una foto en el chat por sí solo no la publica: hay que guardarla en la tienda desde el formulario o mediante su API de administración.
 
 ## Aplicar esta actualización en el servidor

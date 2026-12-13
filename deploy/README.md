@@ -94,6 +94,17 @@ Use a dedicated deployment key rather than your personal SSH key. The workflow
 verifies the server's host key and does not bypass host-key checking. Until
 the secrets are configured, automatic deployment is not active.
 
+On the Droplet, `bash scripts/prepare-github-deploy.sh /path/to/deployment-key.pub`
+installs the dedicated public key with `restrict` and a fixed command. It preserves
+existing owner keys. The matching private key belongs only in the encrypted
+`DEPLOY_SSH_KEY` Actions secret. The key accepts `check` and `deploy <verified commit>`;
+it cannot open an interactive shell or forward ports.
+
+The fixed command checks out the verified `main` commit before executing its
+deployment script. A deployment lock prevents overlapping updates, older runs are
+skipped when `main` has advanced, and Compose waits for service readiness. A successful
+deployment records its commit in `/var/lib/luna-rose-deployed-commit`.
+
 ## Backups
 
 Initial setup makes a backup and schedules a daily backup at 03:17 in the

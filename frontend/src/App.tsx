@@ -16,10 +16,13 @@ import {
   catalogCategories,
   defaultStoreProfile,
   fetchModelShots,
+  fetchOwnerProducts,
   fetchProductInventory,
   fetchProducts,
   fetchStoreProfile,
   resolveMediaUrl,
+  setProductArchived,
+  updateCatalogProduct,
   updateStoreProfile
 } from "./api";
 import type {
@@ -50,6 +53,8 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogRevision, setCatalogRevision] = useState(0);
 
   useEffect(() => {
     fetchStoreProfile(isAdmin).then((payload) => {
@@ -60,17 +65,19 @@ export default function App() {
 
   useEffect(() => {
     setLoading(true);
+    setCatalogError("");
     const timer = window.setTimeout(() => {
       fetchProducts({
         category: filters.category || undefined,
         q: filters.q || undefined
       })
         .then(setProducts)
+        .catch(() => { setProducts([]); setCatalogError("No pudimos cargar el catálogo. Inténtalo de nuevo."); })
         .finally(() => setLoading(false));
     }, 150);
 
     return () => window.clearTimeout(timer);
-  }, [filters]);
+  }, [filters, catalogRevision]);
 
   const heroStyle: CSSProperties = {
     backgroundImage: `linear-gradient(90deg, rgba(248, 250, 247, 0.94), rgba(248, 250, 247, 0.72)), url("${resolveMediaUrl(
@@ -147,6 +154,8 @@ export default function App() {
                     <div className="skeleton-card" key={index} />
                   ))}
                 </div>
+              ) : catalogError ? (
+                <div role="alert"><p>{catalogError}</p><button type="button" className="ghost-button" onClick={() => setCatalogRevision((current) => current + 1)}>Intentar de nuevo</button></div>
               ) : products.length === 0 ? (
                 <p className="empty-catalog">No hay prendas para mostrar. Vuelve pronto para ver las novedades.</p>
               ) : (
@@ -264,7 +273,7 @@ function AdminDashboard({
         <span className="updated-at">Actualizado: {profile.updated_at}</span>
       </div>
 
-      <CatalogUploadPanel />
+      <CatalogManager />
 
       <div className="admin-layout">
         <form className="admin-form" onSubmit={handleSubmit}>
@@ -353,21 +362,91 @@ function AdminDashboard({
   );
 }
 
-function CatalogUploadPanel() {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<CatalogCategory>("Mujer");
-  const [description, setDescription] = useState("");
+function CatalogManager() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetchOwnerProducts().then((items) => {
+      if (!cancelled) { setProducts(items); setError(""); }
+    }).catch((problem) => {
+      if (!cancelled) setError(problem instanceof Error ? problem.message : "No se pudieron cargar las prendas.");
+    }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [revision]);
+
+  async function changeVisibility(product: Product) {
+    setBusy(product.id);
+    setError("");
+    try {
+      const saved = await setProductArchived(product.id, !product.is_archived);
+      setNotice(saved.is_archived ? `Prenda retirada del catálogo: ${saved.name}` : `Prenda publicada de nuevo: ${saved.name}`);
+      setRevision((current) => current + 1);
+      if (editing?.id === product.id) setEditing(null);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "No se pudo cambiar la publicación.");
+    } finally { setBusy(null); }
+  }
+
+  return (
+    <section aria-label="Administrar prendas">
+      {notice && <p className="form-success" role="status">{notice} <a href="/">Ver catálogo</a></p>}
+      <CatalogUploadPanel key={editing?.id ?? "new"} product={editing} onCancel={() => setEditing(null)}
+        onSaved={(saved) => {
+          setNotice(editing ? `Prenda actualizada: ${saved.name}` : `Prenda publicada: ${saved.name}`);
+          setEditing(null);
+          setRevision((current) => current + 1);
+        }} />
+      <div className="owner-product-list">
+        <h2>Mis prendas</h2>
+        <p>Retirar oculta la prenda del catálogo. Puedes volver a publicarla después.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {loading && <p>Cargando prendas…</p>}
+        {!loading && products.length === 0 && !error && <p>Aún no hay prendas. Publica la primera arriba.</p>}
+        {products.map((product) => (
+          <article className="owner-product-row" key={product.id} aria-label={`Administrar ${product.name}`}>
+            <img src={resolveMediaUrl(product.image_url)} alt={product.name} />
+            <div className="owner-product-details">
+              <h3>{product.name}</h3><span>{product.category} · {product.is_archived ? "Retirada" : "Publicada"}</span>
+              <p className="description">{product.description}</p>
+            </div>
+            <div className="owner-product-actions">
+              <button type="button" className="ghost-button" disabled={busy !== null} onClick={() => { setEditing(product); setNotice(""); }}>Editar</button>
+              <button type="button" className="ghost-button" disabled={busy !== null} onClick={() => changeVisibility(product)}>
+                {busy === product.id ? "Guardando…" : product.is_archived ? "Volver a publicar" : "Retirar"}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CatalogUploadPanel({ product, onSaved, onCancel }: {
+  product: Product | null;
+  onSaved: (product: Product) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(product?.name ?? "");
+  const [category, setCategory] = useState<CatalogCategory>((product?.category as CatalogCategory) ?? "Mujer");
+  const [description, setDescription] = useState(product?.description ?? "");
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   async function chooseImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     setImageDataUrl("");
-    setMessage("");
     setError("");
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
@@ -390,22 +469,22 @@ function CatalogUploadPanel() {
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
     setError("");
-    if (!imageDataUrl) {
+    if (!imageDataUrl && !product) {
       setError("Elige una foto de la prenda.");
       return;
     }
     setSaving(true);
     try {
-      const product = await createCatalogProduct({
-        name: name.trim(), category, description: description.trim(), image_data_url: imageDataUrl
-      });
-      setMessage(`Prenda publicada: ${product.name}`);
+      const details = { name: name.trim(), category, description: description.trim() };
+      const saved = product
+        ? await updateCatalogProduct(product.id, { ...details, image_data_url: imageDataUrl || undefined })
+        : await createCatalogProduct({ ...details, image_data_url: imageDataUrl });
       setName("");
       setDescription("");
       setImageDataUrl("");
       setFileInputKey((current) => current + 1);
+      onSaved(saved);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "No se pudo publicar la prenda.");
     } finally {
@@ -416,9 +495,9 @@ function CatalogUploadPanel() {
   return (
     <section className="catalog-upload-panel" aria-label="Publicar una prenda">
       <div className="section-heading">
-        <div><p className="eyebrow">Catálogo</p><h2>Publicar una prenda</h2></div>
+        <div><p className="eyebrow">Catálogo</p><h2>{product ? "Editar prenda" : "Publicar una prenda"}</h2></div>
       </div>
-      <p>Sube una foto y escribe la talla y el precio en la descripción.</p>
+      <p>{product ? "Actualiza los datos. Puedes conservar la foto o elegir otra." : "Sube una foto y escribe la talla y el precio en la descripción."}</p>
       <form className="admin-form catalog-upload-form" onSubmit={publish}>
         <label>Nombre de la prenda
           <input aria-label="Nombre de la prenda" required maxLength={160} value={name}
@@ -436,15 +515,15 @@ function CatalogUploadPanel() {
             value={description} onChange={(event) => setDescription(event.target.value)} disabled={saving} />
         </label>
         <label className="file-picker"><Camera aria-hidden="true" />Elegir foto
-          <input key={fileInputKey} aria-label="Foto de la prenda" type="file" required={!imageDataUrl}
+          <input key={fileInputKey} aria-label="Foto de la prenda" type="file" required={!imageDataUrl && !product}
             accept="image/jpeg,image/png,image/webp" onChange={chooseImage} disabled={saving || readingImage} />
         </label>
-        {imageDataUrl && <img className="catalog-upload-preview" src={imageDataUrl} alt="Vista previa de la prenda" />}
+        {(imageDataUrl || product?.image_url) && <img className="catalog-upload-preview" src={imageDataUrl || resolveMediaUrl(product?.image_url ?? "")} alt="Vista previa de la prenda" />}
         {error && <p className="form-error" role="alert">{error}</p>}
-        {message && <p className="form-success" role="status">{message} <a href="/">Ver catálogo</a></p>}
         <button className="checkout-button" type="submit" disabled={saving || readingImage}>
-          <Save aria-hidden="true" />{saving ? "Publicando…" : readingImage ? "Leyendo foto…" : "Publicar prenda"}
+          <Save aria-hidden="true" />{saving ? "Guardando…" : readingImage ? "Leyendo foto…" : product ? "Guardar cambios" : "Publicar prenda"}
         </button>
+        {product && <button type="button" className="ghost-button" disabled={saving} onClick={onCancel}>Cancelar edición</button>}
       </form>
     </section>
   );

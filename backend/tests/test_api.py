@@ -7,6 +7,51 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+def test_owner_can_edit_remove_and_restore_a_published_product(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORE_DATABASE_PATH", str(tmp_path / "store.db"))
+    from app.main import app, database_path, uploads_path
+
+    database_path.cache_clear()
+    uploads_path.cache_clear()
+    image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
+    with TestClient(app) as client:
+        created = client.post("/api/admin/products", json={
+            "name": "Nueva blusa", "category": "Mujer", "description": "Talla M, $200 MXN", "image_data_url": image,
+        })
+        assert created.status_code == 201
+        original = created.json()
+        product_id = original["id"]
+        edited = client.put(f"/api/admin/products/{product_id}", json={
+            "name": "Playera editada", "category": "Hombre", "description": "Talla L\nPrecio: $180 MXN",
+        })
+        assert edited.status_code == 200
+        assert edited.json()["image_url"] == original["image_url"]
+        assert edited.json()["description"] == "Talla L\nPrecio: $180 MXN"
+        matches = client.get("/api/products", params={"category": "Hombre", "q": "editada"}).json()
+        assert [row["id"] for row in matches] == [product_id]
+        assert client.patch(f"/api/admin/products/{product_id}", json={"is_archived": True}).status_code == 200
+        assert client.get(f"/api/products/{product_id}").status_code == 404
+        assert client.get("/api/products", params={"q": "editada"}).json() == []
+        archived = next(row for row in client.get("/api/admin/products").json() if row["id"] == product_id)
+        assert archived["is_archived"] is True
+        assert client.get(archived["image_url"]).status_code == 200
+        assert client.patch(f"/api/admin/products/{product_id}", json={"is_archived": False}).status_code == 200
+        assert client.get(f"/api/products/{product_id}").status_code == 200
+        replaced = client.put(f"/api/admin/products/{product_id}", json={
+            "name": "Playera editada", "category": "Niños", "description": "Foto reemplazada", "image_data_url": image,
+        })
+        assert replaced.status_code == 200
+        assert replaced.json()["image_url"] != original["image_url"]
+        assert client.get(replaced.json()["image_url"]).status_code == 200
+        assert client.put("/api/admin/products/999999", json={
+            "name": "Falta", "category": "Mujer", "description": "No existe",
+        }).status_code == 404
+        assert client.patch("/api/admin/products/999999", json={"is_archived": True}).status_code == 404
+
+    with TestClient(app) as client:
+        assert client.get(f"/api/products/{product_id}").json()["category"] == "Niños"
+
+
 @pytest.mark.parametrize("category", ["Mujer", "Hombre", "Niños"])
 def test_uploaded_catalog_photo_is_public_without_variants(monkeypatch, tmp_path, category):
     monkeypatch.setenv("STORE_DATABASE_PATH", str(tmp_path / "store.db"))

@@ -81,6 +81,10 @@ def initialize_database(connection: sqlite3.Connection) -> None:
         _insert_default_store_profile(connection)
     _migrate_spanish_catalog(connection)
     _migrate_store_contacts(connection)
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(products)")}
+    if "is_archived" not in columns:
+        with connection:
+            connection.execute("ALTER TABLE products ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
 
 
 def _migrate_store_contacts(connection: sqlite3.Connection) -> None:
@@ -139,12 +143,44 @@ def create_catalog_product(
     return get_product(connection, int(cursor.lastrowid))
 
 
+def update_catalog_product(
+    connection: sqlite3.Connection,
+    product_id: int,
+    *,
+    name: str,
+    category: str,
+    description: str,
+    image_url: str,
+) -> dict[str, Any]:
+    with connection:
+        connection.execute(
+            """
+            UPDATE products SET name = ?, category = ?, description = ?, image_url = ?
+            WHERE id = ?
+            """,
+            (name, category, description, image_url, product_id),
+        )
+    return get_product(connection, product_id, include_archived=True)
+
+
+def set_product_archived(
+    connection: sqlite3.Connection, product_id: int, *, is_archived: bool
+) -> dict[str, Any]:
+    with connection:
+        connection.execute(
+            "UPDATE products SET is_archived = ? WHERE id = ?",
+            (int(is_archived), product_id),
+        )
+    return get_product(connection, product_id, include_archived=True)
+
+
 def list_products(
     connection: sqlite3.Connection,
     *,
     category: str | None = None,
     size: str | None = None,
     query: str | None = None,
+    include_archived: bool = False,
 ) -> list[dict[str, Any]]:
     sql = """
         SELECT
@@ -156,14 +192,15 @@ def list_products(
             p.price_cents,
             p.image_url,
             p.is_featured,
+            p.is_archived,
             COALESCE(SUM(v.stock_quantity), 0) AS total_stock,
             GROUP_CONCAT(DISTINCT v.size) AS available_sizes,
             GROUP_CONCAT(DISTINCT v.color) AS available_colors
         FROM products p
         LEFT JOIN variants v ON v.product_id = p.id
-        WHERE 1 = 1
+        WHERE (:include_archived = 1 OR p.is_archived = 0)
     """
-    params: dict[str, Any] = {}
+    params: dict[str, Any] = {"include_archived": int(include_archived)}
 
     if category:
         sql += " AND p.category = :category"
@@ -198,6 +235,7 @@ def list_categories(connection: sqlite3.Connection) -> list[str]:
         """
         SELECT DISTINCT category
         FROM products
+        WHERE is_archived = 0
         ORDER BY category ASC
         """
     ).fetchall()
@@ -224,7 +262,9 @@ def list_sizes(connection: sqlite3.Connection) -> list[str]:
     return [row["size"] for row in rows]
 
 
-def get_product(connection: sqlite3.Connection, product_id: int) -> dict[str, Any] | None:
+def get_product(
+    connection: sqlite3.Connection, product_id: int, *, include_archived: bool = False
+) -> dict[str, Any] | None:
     product = connection.execute(
         """
         SELECT
@@ -236,15 +276,17 @@ def get_product(connection: sqlite3.Connection, product_id: int) -> dict[str, An
             p.price_cents,
             p.image_url,
             p.is_featured,
+            p.is_archived,
             COALESCE(SUM(v.stock_quantity), 0) AS total_stock,
             GROUP_CONCAT(DISTINCT v.size) AS available_sizes,
             GROUP_CONCAT(DISTINCT v.color) AS available_colors
         FROM products p
         LEFT JOIN variants v ON v.product_id = p.id
         WHERE p.id = :product_id
+          AND (:include_archived = 1 OR p.is_archived = 0)
         GROUP BY p.id
         """,
-        {"product_id": product_id},
+        {"product_id": product_id, "include_archived": int(include_archived)},
     ).fetchone()
 
     if product is None:
@@ -687,6 +729,7 @@ def _product_from_row(row: sqlite3.Row) -> dict[str, Any]:
     payload["available_sizes"] = _split_csv(payload.get("available_sizes"))
     payload["available_colors"] = _split_csv(payload.get("available_colors"))
     payload["is_featured"] = bool(payload["is_featured"])
+    payload["is_archived"] = bool(payload["is_archived"])
     return payload
 
 
