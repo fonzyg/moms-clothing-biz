@@ -62,7 +62,9 @@ class ProductNotFoundError(StoreError):
 def connect(database_path: str | Path | None = None) -> sqlite3.Connection:
     db_path = Path(database_path) if database_path else DEFAULT_DATABASE
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(db_path)
+    # FastAPI may run a dependency and its endpoint on different worker threads.
+    # Each request owns its connection and closes it when the dependency exits.
+    connection = sqlite3.connect(db_path, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
@@ -599,7 +601,7 @@ def _insert_default_store_profile(connection: sqlite3.Connection) -> None:
         )
         VALUES (
             1,
-            'Mom''s Clothing Biz',
+            'Luna & Rose Boutique',
             'Small-batch wardrobe staples picked with care.',
             'Maria Owner',
             'hello@momsclothingbiz.com',

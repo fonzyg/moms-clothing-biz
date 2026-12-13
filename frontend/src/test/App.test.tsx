@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import App from "../App";
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   vi.stubGlobal(
     "fetch",
     vi.fn(() => Promise.reject(new Error("API unavailable")))
@@ -11,6 +12,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 test("renders fallback catalog when the API is offline", async () => {
@@ -20,7 +22,7 @@ test("renders fallback catalog when the API is offline", async () => {
   expect(screen.getByText("Weekend Denim Jacket")).toBeInTheDocument();
 });
 
-test("filters the catalog and adds an item to the cart", async () => {
+test("filters the catalog without size selectors or checkout", async () => {
   const user = userEvent.setup();
   render(<App />);
 
@@ -29,10 +31,48 @@ test("filters the catalog and adds an item to the cart", async () => {
 
   expect(await screen.findByText("Weekend Denim Jacket")).toBeInTheDocument();
   expect(screen.queryByText("Linen Wrap Blouse")).not.toBeInTheDocument();
-  await user.click(screen.getAllByTitle("Add to bag")[0]);
+  expect(screen.queryByLabelText("Filter by size")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/Choose .* variant/)).not.toBeInTheDocument();
+  expect(screen.queryByTitle("Add to bag")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Shopping cart")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Admin dashboard" })).not.toBeInTheDocument();
+});
 
-  expect(screen.getByText("1 items")).toBeInTheDocument();
-  expect(screen.getAllByText("$98.00").length).toBeGreaterThan(0);
+test("uses description text for sizes and prices", async () => {
+  const description = "Soft linen blouse.\nSize: Medium\nPrice: $25";
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes("/products?")) {
+      return jsonResponse([{
+        id: 50,
+        name: "Linen blouse",
+        description,
+        image_url: "/uploads/blouse.jpg",
+        is_featured: false,
+        available_colors: [],
+        available_sizes: [],
+        price_cents: 99999
+      }]);
+    }
+    throw new Error("API unavailable");
+  }));
+  render(<App />);
+  expect(await screen.findByText(description, { normalizer: (value) => value })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Linen blouse" })).toHaveAttribute("src", "/uploads/blouse.jpg");
+  expect(screen.queryByText("$999.99")).not.toBeInTheDocument();
+});
+
+test("links inquiries to the configured WhatsApp number", async () => {
+  vi.stubEnv("VITE_WHATSAPP_NUMBER", "+52 55 1234 5678");
+  render(<App />);
+  expect(screen.getByRole("link", { name: "Contact us on WhatsApp" }).getAttribute("href"))
+    .toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
+});
+
+test("does not send inquiries to a placeholder number", () => {
+  vi.stubEnv("VITE_WHATSAPP_NUMBER", "");
+  render(<App />);
+  expect(screen.queryByRole("link", { name: "Contact us on WhatsApp" })).not.toBeInTheDocument();
 });
 
 test("admin dashboard saves contact info changes", async () => {
@@ -69,9 +109,8 @@ test("admin dashboard saves contact info changes", async () => {
     return jsonResponse([]);
   });
   vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState({}, "", "/admin");
   render(<App />);
-
-  await user.click(screen.getByRole("button", { name: "Admin dashboard" }));
   await screen.findByLabelText("Business name");
   await user.clear(screen.getByLabelText("Business name"));
   await user.type(screen.getByLabelText("Business name"), "Maria's Closet");
@@ -151,9 +190,8 @@ test("admin generates a stock-aware model shot", async () => {
     return jsonResponse([]);
   });
   vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState({}, "", "/admin");
   render(<App />);
-
-  await user.click(screen.getByRole("button", { name: "Admin dashboard" }));
   expect(await screen.findByText("Premium catalog render")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Generate model shot" }));
 

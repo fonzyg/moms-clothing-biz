@@ -180,7 +180,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Mom's Clothing Biz API",
+    title="Luna & Rose Boutique API",
     description="A portfolio-ready clothing store API using Python, explicit SQL, and tests.",
     version="1.0.0",
     lifespan=lifespan,

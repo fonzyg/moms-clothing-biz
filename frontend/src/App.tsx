@@ -1,21 +1,11 @@
-import { ChangeEvent, CSSProperties, FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, CSSProperties, FormEvent, useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import {
   Camera,
-  CheckCircle2,
-  Mail,
-  MapPin,
-  Minus,
-  PackageCheck,
-  Phone,
-  Plus,
+  MessageCircle,
   Save,
   Search,
-  Settings,
-  ShoppingBag,
   SlidersHorizontal,
-  Store,
-  Trash2,
   WandSparkles,
   X
 } from "lucide-react";
@@ -27,66 +17,37 @@ import {
   fetchProductInventory,
   fetchProducts,
   fetchStoreProfile,
-  formatMoney,
   resolveMediaUrl,
-  submitOrder,
   updateStoreProfile
 } from "./api";
 import type {
-  CartItem,
-  CheckoutPayload,
   ModelShot,
-  OrderReceipt,
   Product,
   ProductInventory,
   StoreProfile,
-  StoreProfileUpdatePayload,
-  Variant
+  StoreProfileUpdatePayload
 } from "./types";
 
 type FilterState = {
   category: string;
-  size: string;
   q: string;
 };
 
-type CheckoutState = {
-  full_name: string;
-  email: string;
-  city: string;
-  state: string;
-};
-
-type ActiveView = "shop" | "admin";
-
 const initialFilters: FilterState = {
   category: "",
-  size: "",
   q: ""
 };
 
-const initialCheckout: CheckoutState = {
-  full_name: "",
-  email: "",
-  city: "",
-  state: "UT"
-};
-
 export default function App() {
-  const [activeView, setActiveView] = useState<ActiveView>("shop");
+  const isAdmin = window.location.pathname === "/admin" || window.location.pathname.startsWith("/admin/");
   const [profile, setProfile] = useState<StoreProfile>(defaultStoreProfile);
   const [profileForm, setProfileForm] = useState<StoreProfileUpdatePayload>(
     toProfilePayload(defaultStoreProfile)
   );
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
-  const [sizes, setSizes] = useState<string[]>([]);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [checkout, setCheckout] = useState<CheckoutState>(initialCheckout);
   const [loading, setLoading] = useState(true);
-  const [receipt, setReceipt] = useState<OrderReceipt | null>(null);
-  const [checkoutError, setCheckoutError] = useState("");
 
   useEffect(() => {
     fetchStoreProfile().then((payload) => {
@@ -98,7 +59,6 @@ export default function App() {
   useEffect(() => {
     fetchFilters().then((payload) => {
       setCategories(payload.categories);
-      setSizes(payload.sizes);
     });
   }, []);
 
@@ -107,7 +67,6 @@ export default function App() {
     const timer = window.setTimeout(() => {
       fetchProducts({
         category: filters.category || undefined,
-        size: filters.size || undefined,
         q: filters.q || undefined
       })
         .then(setProducts)
@@ -117,82 +76,15 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [filters]);
 
-  const cartSubtotal = useMemo(
-    () => cart.reduce((sum, item) => sum + item.product.price_cents * item.quantity, 0),
-    [cart]
-  );
-  const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
   const heroStyle: CSSProperties = {
     backgroundImage: `linear-gradient(90deg, rgba(248, 250, 247, 0.94), rgba(248, 250, 247, 0.72)), url("${resolveMediaUrl(
       profile.hero_image_url
     )}")`
   };
 
-  function addToCart(product: Product, variant: Variant) {
-    setReceipt(null);
-    setCart((current) => {
-      const existing = current.find((item) => item.variant.id === variant.id);
-      if (existing) {
-        return current.map((item) =>
-          item.variant.id === variant.id
-            ? { ...item, quantity: Math.min(item.quantity + 1, variant.stock_quantity) }
-            : item
-        );
-      }
-      return [...current, { product, variant, quantity: 1 }];
-    });
-  }
-
-  function changeQuantity(variantId: number, delta: number) {
-    setCart((current) =>
-      current
-        .map((item) =>
-          item.variant.id === variantId
-            ? { ...item, quantity: Math.max(0, Math.min(item.quantity + delta, item.variant.stock_quantity)) }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
-  }
-
-  async function handleCheckout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setCheckoutError("");
-
-    const payload: CheckoutPayload = {
-      ...checkout,
-      items: cart.map((item) => ({
-        variant_id: item.variant.id,
-        quantity: item.quantity
-      }))
-    };
-
-    try {
-      const order = await submitOrder(payload);
-      setReceipt(order);
-      setCart([]);
-      setCheckout(initialCheckout);
-    } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : "Checkout failed");
-    }
-  }
-
   return (
     <main>
-      <nav className="view-tabs" aria-label="Demo views">
-        <button className={activeView === "shop" ? "active" : ""} onClick={() => setActiveView("shop")} type="button">
-          <Store aria-hidden="true" />
-          Storefront
-        </button>
-        <button
-          className={activeView === "admin" ? "active" : ""}
-          onClick={() => setActiveView("admin")}
-          type="button"
-        >
-          <Settings aria-hidden="true" />
-          Admin dashboard
-        </button>
-      </nav>
+      {isAdmin && <nav className="view-tabs"><a href="/">Back to the catalog</a></nav>}
 
       <header className="shop-header" style={heroStyle}>
         <div>
@@ -200,16 +92,11 @@ export default function App() {
           <h1>{profile.business_name}</h1>
           <p className="intro">{profile.tagline}</p>
         </div>
-        <div className="header-actions" aria-label="Cart summary">
-          <ShoppingBag aria-hidden="true" />
-          <span>{cartCount} items</span>
-          <strong>{formatMoney(cartSubtotal)}</strong>
-        </div>
       </header>
 
-      {activeView === "shop" ? (
+      {!isAdmin ? (
         <>
-          <ContactStrip profile={profile} />
+          <ContactStrip />
           <section className="toolbar" aria-label="Store filters">
             <label className="search-field">
               <Search aria-hidden="true" />
@@ -237,25 +124,6 @@ export default function App() {
               </select>
             </label>
 
-            <div className="segmented-control" aria-label="Filter by size">
-              <button
-                className={!filters.size ? "active" : ""}
-                onClick={() => setFilters((current) => ({ ...current, size: "" }))}
-                type="button"
-              >
-                All
-              </button>
-              {sizes.map((size) => (
-                <button
-                  className={filters.size === size ? "active" : ""}
-                  key={size}
-                  onClick={() => setFilters((current) => ({ ...current, size }))}
-                  type="button"
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
           </section>
 
           <div className="store-layout">
@@ -263,9 +131,9 @@ export default function App() {
               <div className="section-heading">
                 <div>
                   <p className="eyebrow">Available now</p>
-                  <h2>{products.length} pieces in stock</h2>
+                  <h2>{products.length} pieces</h2>
                 </div>
-                {(filters.category || filters.size || filters.q) && (
+                {(filters.category || filters.q) && (
                   <button className="ghost-button" onClick={() => setFilters(initialFilters)} type="button">
                     <X aria-hidden="true" />
                     Clear
@@ -282,125 +150,12 @@ export default function App() {
               ) : (
                 <div className="product-grid">
                   {products.map((product) => (
-                    <ProductCard key={product.id} onAdd={addToCart} product={product} />
+                    <ProductCard key={product.id} product={product} />
                   ))}
                 </div>
               )}
             </section>
 
-            <aside className="cart-panel" aria-label="Shopping cart">
-              <div className="cart-panel-header">
-                <div>
-                  <p className="eyebrow">Checkout</p>
-                  <h2>Shopping Bag</h2>
-                </div>
-                <PackageCheck aria-hidden="true" />
-              </div>
-
-              {cart.length === 0 ? (
-                <div className="empty-cart">
-                  {receipt ? (
-                    <>
-                      <CheckCircle2 aria-hidden="true" />
-                      <p>Order #{receipt.order_id} placed for {formatMoney(receipt.subtotal_cents)}.</p>
-                    </>
-                  ) : (
-                    <p>Your bag is ready for something good.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="cart-items">
-                  {cart.map((item) => (
-                    <div className="cart-item" key={item.variant.id}>
-                      <img alt="" src={item.product.image_url} />
-                      <div>
-                        <strong>{item.product.name}</strong>
-                        <span>
-                          {item.variant.size} / {item.variant.color}
-                        </span>
-                        <span>{formatMoney(item.product.price_cents)}</span>
-                      </div>
-                      <div className="quantity-controls">
-                        <button
-                          aria-label={`Decrease ${item.product.name}`}
-                          onClick={() => changeQuantity(item.variant.id, -1)}
-                          title="Decrease"
-                          type="button"
-                        >
-                          <Minus aria-hidden="true" />
-                        </button>
-                        <span>{item.quantity}</span>
-                        <button
-                          aria-label={`Increase ${item.product.name}`}
-                          onClick={() => changeQuantity(item.variant.id, 1)}
-                          title="Increase"
-                          type="button"
-                        >
-                          <Plus aria-hidden="true" />
-                        </button>
-                        <button
-                          aria-label={`Remove ${item.product.name}`}
-                          onClick={() => changeQuantity(item.variant.id, -item.quantity)}
-                          title="Remove"
-                          type="button"
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="cart-total">
-                <span>Subtotal</span>
-                <strong>{formatMoney(cartSubtotal)}</strong>
-              </div>
-
-              <form className="checkout-form" onSubmit={handleCheckout}>
-                <input
-                  aria-label="Full name"
-                  disabled={cart.length === 0}
-                  onChange={(event) => setCheckout((current) => ({ ...current, full_name: event.target.value }))}
-                  placeholder="Full name"
-                  required
-                  value={checkout.full_name}
-                />
-                <input
-                  aria-label="Email"
-                  disabled={cart.length === 0}
-                  onChange={(event) => setCheckout((current) => ({ ...current, email: event.target.value }))}
-                  placeholder="Email"
-                  required
-                  type="email"
-                  value={checkout.email}
-                />
-                <div className="form-row">
-                  <input
-                    aria-label="City"
-                    disabled={cart.length === 0}
-                    onChange={(event) => setCheckout((current) => ({ ...current, city: event.target.value }))}
-                    placeholder="City"
-                    required
-                    value={checkout.city}
-                  />
-                  <input
-                    aria-label="State"
-                    disabled={cart.length === 0}
-                    maxLength={2}
-                    onChange={(event) => setCheckout((current) => ({ ...current, state: event.target.value }))}
-                    placeholder="UT"
-                    required
-                    value={checkout.state}
-                  />
-                </div>
-                {checkoutError && <p className="form-error">{checkoutError}</p>}
-                <button className="checkout-button" disabled={cart.length === 0} type="submit">
-                  <ShoppingBag aria-hidden="true" />
-                  Place order
-                </button>
-              </form>
-            </aside>
           </div>
         </>
       ) : (
@@ -418,21 +173,21 @@ export default function App() {
   );
 }
 
-function ContactStrip({ profile }: { profile: StoreProfile }) {
+function ContactStrip() {
+  const number = (import.meta.env.VITE_WHATSAPP_NUMBER ?? "").replace(/[\s()+-]/g, "");
+  const whatsappUrl = /^[1-9]\d{7,14}$/.test(number)
+    ? `https://wa.me/${number}?text=${encodeURIComponent("Hi! I'm interested in a piece from Luna & Rose Boutique.")}`
+    : undefined;
+
   return (
     <section className="contact-strip" aria-label="Store contact information">
-      <a href={`tel:${profile.phone}`}>
-        <Phone aria-hidden="true" />
-        {profile.phone}
-      </a>
-      <a href={`mailto:${profile.email}`}>
-        <Mail aria-hidden="true" />
-        {profile.email}
-      </a>
-      <span>
-        <MapPin aria-hidden="true" />
-        {profile.city}, {profile.state}
-      </span>
+      <p>See something you like? Contact us on WhatsApp to ask about it.</p>
+      {whatsappUrl && (
+        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+          <MessageCircle aria-hidden="true" />
+          Contact us on WhatsApp
+        </a>
+      )}
     </section>
   );
 }
@@ -808,57 +563,15 @@ function ModelShotPanel() {
   );
 }
 
-function ProductCard({ product, onAdd }: { product: Product; onAdd: (product: Product, variant: Variant) => void }) {
-  const [selectedVariantId, setSelectedVariantId] = useState<number>(product.variants?.[0]?.id ?? 0);
-  const variants = product.variants ?? [];
-  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? variants[0];
-
-  useEffect(() => {
-    setSelectedVariantId(product.variants?.[0]?.id ?? 0);
-  }, [product]);
-
+function ProductCard({ product }: { product: Product }) {
   return (
     <article className={product.is_featured ? "product-card featured" : "product-card"}>
       <div className="product-image">
         <img alt={product.name} src={product.image_url} />
-        {product.is_featured && <span>Featured</span>}
       </div>
       <div className="product-body">
-        <div className="product-title-row">
-          <div>
-            <p>{product.category}</p>
-            <h3>{product.name}</h3>
-          </div>
-          <strong>{formatMoney(product.price_cents)}</strong>
-        </div>
+        <h3>{product.name}</h3>
         <p className="description">{product.description}</p>
-        <div className="swatches" aria-label={`${product.name} colors`}>
-          {product.available_colors.map((color) => (
-            <span key={color}>{color}</span>
-          ))}
-        </div>
-        <div className="variant-row">
-          <select
-            aria-label={`Choose ${product.name} variant`}
-            onChange={(event) => setSelectedVariantId(Number(event.target.value))}
-            value={selectedVariant?.id ?? ""}
-          >
-            {variants.map((variant) => (
-              <option key={variant.id} value={variant.id}>
-                {variant.size} / {variant.color}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={!selectedVariant}
-            onClick={() => selectedVariant && onAdd(product, selectedVariant)}
-            title="Add to bag"
-            type="button"
-          >
-            <Plus aria-hidden="true" />
-            Add
-          </button>
-        </div>
       </div>
     </article>
   );

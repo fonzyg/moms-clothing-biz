@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import unittest
-from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from uuid import uuid4
 
 from app.db import (
     InventoryError,
@@ -35,6 +36,12 @@ class StoreDatabaseTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.connection.close()
         self.db_path.unlink(missing_ok=True)
+
+    def test_connection_can_be_used_by_another_request_worker(self) -> None:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            products = executor.submit(list_products, self.connection).result()
+
+        self.assertEqual(6, len(products))
 
     def test_list_products_supports_category_size_and_search_filters(self) -> None:
         products = list_products(self.connection, category="Outerwear", size="M", query="denim")

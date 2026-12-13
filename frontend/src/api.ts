@@ -130,7 +130,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 export const defaultStoreProfile: StoreProfile = {
   id: 1,
-  business_name: "Mom's Clothing Biz",
+  business_name: "Luna & Rose Boutique",
   tagline: "Small-batch wardrobe staples picked with care.",
   contact_name: "Maria Owner",
   email: "hello@momsclothingbiz.com",
