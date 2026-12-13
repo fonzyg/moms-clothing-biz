@@ -80,6 +80,8 @@ tracked server files have local changes or the update cannot fast-forward.
 
 ## GitHub automatic deployments
 
+Automatic deployment to this store was activated and verified on December 13, 2026. Push to `main` for production updates. See [the verification report](PRODUCTION-VERIFICATION.md) for the successful runs and live upload/edit/retirement checks. The instructions below describe how its credentials are configured or replaced.
+
 The deployment workflow runs tests and the frontend build, then deploys pushes
 to `main`. Activate it after initial setup and after merging the deployment
 branch into `main`. Add these GitHub Actions repository secrets:

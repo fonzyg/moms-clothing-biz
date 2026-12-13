@@ -52,7 +52,7 @@ That was an address-lookup problem, before the browser could connect to the webs
 
 The cover-photo URL is stored internally so browsers can request the saved image. The owner uploads the file from their computer; they do not need to enter that URL manually. Product photos use the separate product-publication form.
 
-The contact name and email remain private. Facebook and WhatsApp links are optional and become public only when the owner fills them in and saves. The optional-contact and simplified-cover form take effect on the server after this update is deployed.
+The contact name and email remain private. Facebook and WhatsApp links are optional and become public only when the owner fills them in and saves. These controls and the simplified cover-photo upload are deployed on the live site.
 
 ## The commands you ran
 
@@ -69,13 +69,14 @@ The first build downloaded dependencies and assembled runnable images, which tak
 
 A **Docker image** is the packaged application. A **container** is a running instance of it. A **volume** stores data outside the disposable container. Stopping or rebuilding a container is different from deleting its volume; deleting a live data volume can erase the database and uploads.
 
-## What is still pending
+## Where we ended
 
-- The real product-upload test on the public server was paused at your request. No dummy product was published there. The six existing items are still sample inventory.
-- Product editing and removal controls have not been implemented.
+- The real production test passed: publish a photo, verify it publicly, edit details, replace the photo, retire the item, restore it, and retire it again. The test record is retained in the private owner list, and the public catalog has its original six items. Data and photos survived an API-container restart. See [the production verification report](PRODUCTION-VERIFICATION.md).
+- Product editing and reversible removal are implemented. **Editar** changes details or replaces the photo; **Retirar** hides the item publicly; **Volver a publicar** restores it.
+- Automatic GitHub deployments are active for `main`. The Actions secrets and restricted server key are configured, and the first automated deployment succeeded. Your Mac does not need to remain awake for these GitHub-hosted deployments.
 - The inherited AI model-photo panel has a provider integration, but real AI generation requires provider configuration. Without that, its legacy demo behavior reuses the original image. It is not part of the verified basic catalog flow.
-- A GitHub deployment workflow is prepared, but its deployment secrets have not been configured and these changes have not been merged into `main`. Pushes to the working branch do not deploy automatically. The server deployment command is still required.
-- Backups need an off-server destination and a retention policy.
+- AI generation and off-server backup copies were explicitly deferred. Local nightly and pre-deployment backups remain enabled.
+- The six public products are sample inventory; the owner can now publish real products without changing source code.
 - Facebook and WhatsApp stay blank until you supply the business links.
 
 The most useful distinction is between changing the program and changing the store's content: GitHub and deployment handle the program; the protected owner page and database handle everyday content.
