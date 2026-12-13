@@ -108,6 +108,8 @@ container updates; do not use `docker compose down --volumes` on live data.
 
 ## Optional Facebook and WhatsApp links
 
+To change the owner password from an interactive SSH session, run `python3 scripts/change-admin-password.py` in `/opt/luna-rose`. It prompts twice without echoing the password, hashes it through Caddy, updates the private server configuration, and recreates Caddy. The login name remains `owner`. Never put the plaintext password in a command argument or GitHub.
+
 On `/admin`, enter the business links in **Facebook (opcional)** and **WhatsApp (opcional)**, then click **Guardar perfil**. Leave either field blank to hide that link. The saved profile is read from SQLite, so contact changes do not require a GitHub push or a frontend rebuild.
 
 The Facebook link appears below the business name. The WhatsApp link appears in the contact strip. The frontend and API accept HTTPS links for the corresponding service and reject unrelated destinations. Phone-number share links include the number in the URL; use the share link you intend to make public.
