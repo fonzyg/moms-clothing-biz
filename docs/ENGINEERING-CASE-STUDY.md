@@ -18,7 +18,7 @@ The work connects product requirements, HTTP APIs, relational data, file storage
 | Runtime | React/TypeScript, Python/FastAPI, SQLite |
 | Infrastructure | DigitalOcean Droplet, Docker Compose, Caddy, Cloudflare DNS |
 | Delivery | GitHub Actions deploys verified pushes to main |
-| Recorded verification | 34 backend tests, 12 frontend tests, 15 live assertions |
+| Recorded verification | 34 backend tests, 15 frontend tests, 15 live assertions |
 
 ### How to read this report
 
@@ -234,12 +234,12 @@ The API health check calls `/health` inside the container. It verifies the proce
 
 ### Recorded release results
 
-The product-management feature release was verified on December 13, 2026. Its commit was `fd8475af5916e2bd491736db4557a61f3f170ff8`. This report summarizes the existing verification record; test counts describe that release rather than a promise about future changes.
+The product-management feature release was verified on December 13, 2026. Its commit was `fd8475af5916e2bd491736db4557a61f3f170ff8`. The final review added three frontend regression tests. These counts are recorded evidence, not a promise about future changes.
 
 | Layer | Evidence |
 | --- | --- |
 | Backend | 34 passing tests, including catalog behavior, persistence/migrations, and password tooling |
-| Frontend | 12 passing tests; lint, TypeScript, and production build passed |
+| Frontend | 15 passing tests in the final review (12 at feature release); lint, TypeScript, and production build passed |
 | Containers | Backend and frontend Docker image builds passed in CI |
 | Production | 15 passing live assertions plus signed-in browser interactions |
 | Automation | Successful Actions deploy and matching recorded server commit |
@@ -313,6 +313,8 @@ SQLite's backup API provides a consistent database snapshot. Photo files are arc
 ### Problems resolved during the project
 
 Development addresses were replaced with same-origin production API routing. Persistent storage separated business data from disposable containers. Upload handling was corrected before release. Spanish catalog migrations preserved existing identifiers and relationships. Owner edit and archive controls made the production test reversible. Exact-commit deployment checks and locking reduced overlapping or stale deployments. DNS lookup failures were investigated separately from browser cookies and application behavior.
+
+The final review blocked profile saves until the saved profile loads, added retry and cover-file read handling, and prevented stale catalog responses from replacing newer filter results. Regression tests cover each failure path. The Spanish owner guide now correctly describes active automatic deployment.
 
 ### What this demonstrates as engineering work
 

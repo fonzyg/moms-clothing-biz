@@ -55,15 +55,27 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState("");
+  const [profileRevision, setProfileRevision] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    setProfileLoading(true);
+    setProfileLoadError("");
     fetchStoreProfile(isAdmin).then((payload) => {
-      setProfile(payload);
-      setProfileForm(toProfilePayload(payload));
-    });
-  }, [isAdmin]);
+      if (!cancelled) {
+        setProfile(payload);
+        setProfileForm(toProfilePayload(payload));
+      }
+    }).catch((problem) => {
+      if (!cancelled) setProfileLoadError(problem instanceof Error ? problem.message : "No se pudo cargar el perfil.");
+    }).finally(() => { if (!cancelled) setProfileLoading(false); });
+    return () => { cancelled = true; };
+  }, [isAdmin, profileRevision]);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setCatalogError("");
     const timer = window.setTimeout(() => {
@@ -71,12 +83,14 @@ export default function App() {
         category: filters.category || undefined,
         q: filters.q || undefined
       })
-        .then(setProducts)
-        .catch(() => { setProducts([]); setCatalogError("No pudimos cargar el catálogo. Inténtalo de nuevo."); })
-        .finally(() => setLoading(false));
+        .then((items) => { if (!cancelled) setProducts(items); })
+        .catch(() => {
+          if (!cancelled) { setProducts([]); setCatalogError("No pudimos cargar el catálogo. Inténtalo de nuevo."); }
+        })
+        .finally(() => { if (!cancelled) setLoading(false); });
     }, 150);
 
-    return () => window.clearTimeout(timer);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [filters, catalogRevision]);
 
   const heroStyle: CSSProperties = {
@@ -170,15 +184,23 @@ export default function App() {
           </div>
         </>
       ) : (
-        <AdminDashboard
-          form={profileForm}
-          profile={profile}
-          setForm={setProfileForm}
-          onSaved={(savedProfile) => {
-            setProfile(savedProfile);
-            setProfileForm(toProfilePayload(savedProfile));
-          }}
-        />
+        <>
+          {profileLoading && <p role="status">Cargando perfil guardado…</p>}
+          {profileLoadError && <div role="alert">
+            <p>{profileLoadError}</p>
+            <button className="ghost-button" type="button" onClick={() => setProfileRevision((current) => current + 1)}>Reintentar cargar perfil</button>
+          </div>}
+          <AdminDashboard
+            form={profileForm}
+            profile={profile}
+            profileReady={!profileLoading && !profileLoadError}
+            setForm={setProfileForm}
+            onSaved={(savedProfile) => {
+              setProfile(savedProfile);
+              setProfileForm(toProfilePayload(savedProfile));
+            }}
+          />
+        </>
       )}
     </main>
   );
@@ -204,16 +226,19 @@ function ContactStrip({ shareLink }: { shareLink: string }) {
 function AdminDashboard({
   form,
   profile,
+  profileReady,
   setForm,
   onSaved
 }: {
   form: StoreProfileUpdatePayload;
   profile: StoreProfile;
+  profileReady: boolean;
   setForm: Dispatch<SetStateAction<StoreProfileUpdatePayload>>;
   onSaved: (profile: StoreProfile) => void;
 }) {
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const previewUrl = imageDataUrl ?? resolveMediaUrl(form.hero_image_url);
@@ -229,6 +254,7 @@ function AdminDashboard({
     if (!file) {
       return;
     }
+    setImageDataUrl(null);
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("Elige una imagen JPG, PNG o WebP.");
       return;
@@ -239,11 +265,19 @@ function AdminDashboard({
     }
 
     setError("");
-    setImageDataUrl(await readFileAsDataUrl(file));
+    setReadingImage(true);
+    try {
+      setImageDataUrl(await readFileAsDataUrl(file));
+    } catch {
+      setError("No se pudo leer la foto de portada. Inténtalo de nuevo.");
+    } finally {
+      setReadingImage(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!profileReady || readingImage || saving) return;
     setSaving(true);
     setError("");
     setMessage("");
@@ -277,6 +311,7 @@ function AdminDashboard({
 
       <div className="admin-layout">
         <form className="admin-form" onSubmit={handleSubmit}>
+          <fieldset className="profile-fields" disabled={!profileReady || saving || readingImage}>
           <label>
             Nombre del negocio
             <input
@@ -337,13 +372,14 @@ function AdminDashboard({
           </label>
           <p>Esta imagen aparece detrás del nombre de la tienda. Al subirla, el enlace se crea automáticamente.</p>
 
-          {error && <p className="form-error">{error}</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
           {message && <p className="form-success">{message}</p>}
 
-          <button className="checkout-button" disabled={saving} type="submit">
+          <button className="checkout-button" disabled={!profileReady || saving || readingImage} type="submit">
             <Save aria-hidden="true" />
-            {saving ? "Guardando…" : "Guardar perfil"}
+            {saving ? "Guardando…" : readingImage ? "Leyendo portada…" : "Guardar perfil"}
           </button>
+          </fieldset>
         </form>
 
         <aside className="profile-preview" aria-label="Vista previa del perfil de la tienda">

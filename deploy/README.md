@@ -30,12 +30,12 @@ DigitalOcean firewall. Caddy obtains and renews HTTPS certificates after DNS
 points to the Droplet. If Cloudflare proxying is enabled later, use Full (strict)
 TLS mode.
 
-For the current deployment branch, run:
+For a new installation from the production branch, run:
 
 ```bash
 cd /opt/luna-rose
 git fetch origin
-git switch codex/whatsapp-catalog
+git switch main
 git pull --ff-only
 bash scripts/setup-production.sh
 ```
@@ -83,8 +83,8 @@ tracked server files have local changes or the update cannot fast-forward.
 Automatic deployment to this store was activated and verified on December 13, 2026. Push to `main` for production updates. See [the verification report](PRODUCTION-VERIFICATION.md) for the successful runs and live upload/edit/retirement checks. The instructions below describe how its credentials are configured or replaced.
 
 The deployment workflow runs tests and the frontend build, then deploys pushes
-to `main`. Activate it after initial setup and after merging the deployment
-branch into `main`. Add these GitHub Actions repository secrets:
+to `main`. This is already active for the current store. For a new installation,
+complete initial setup and add these GitHub Actions repository secrets:
 
 - `DEPLOY_HOST`: the Droplet's public IPv4.
 - `DEPLOY_USER`: the SSH deployment user.
@@ -93,8 +93,8 @@ branch into `main`. Add these GitHub Actions repository secrets:
   connection to this Droplet.
 
 Use a dedicated deployment key rather than your personal SSH key. The workflow
-verifies the server's host key and does not bypass host-key checking. Until
-the secrets are configured, automatic deployment is not active.
+verifies the server's host key and does not bypass host-key checking. New
+installations need these secrets before automatic deployment can run.
 
 On the Droplet, `bash scripts/prepare-github-deploy.sh /path/to/deployment-key.pub`
 installs the dedicated public key with `restrict` and a fixed command. It preserves

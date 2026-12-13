@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
+import { defaultStoreProfile } from "../api";
 
 beforeEach(() => {
   window.history.replaceState({}, "", "/");
@@ -11,6 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -29,6 +31,72 @@ test("production does not show sample inventory when the API is unavailable", as
   render(<App />);
   expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar el catálogo");
   expect(screen.queryByText("Blusa cruzada de lino")).not.toBeInTheDocument();
+});
+
+test("failed owner profile load blocks saving defaults and can recover by retrying", async () => {
+  const user = userEvent.setup();
+  let profileAvailable = false;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes("/store-profile")) {
+      if (!profileAvailable) return new Response("Unavailable", { status: 503 });
+      return jsonResponse({ ...defaultStoreProfile, business_name: "Perfil real guardado" });
+    }
+    return jsonResponse([]);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  window.history.replaceState({}, "", "/admin");
+  render(<App />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo cargar el perfil guardado");
+  expect(screen.getByLabelText("Nombre del negocio")).toBeDisabled();
+  const saveButton = screen.getByRole("button", { name: "Guardar perfil" });
+  expect(saveButton).toBeDisabled();
+  await user.click(saveButton);
+  expect(fetchMock).not.toHaveBeenCalledWith("/api/admin/store-profile", expect.objectContaining({ method: "PUT" }));
+  profileAvailable = true;
+  await user.click(screen.getByRole("button", { name: "Reintentar cargar perfil" }));
+  await waitFor(() => expect(screen.getByLabelText("Nombre del negocio")).toHaveValue("Perfil real guardado"));
+  expect(saveButton).toBeEnabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("an older catalog response cannot replace a newer category selection", async () => {
+  const user = userEvent.setup();
+  let resolveInitial: ((response: Response) => void) | undefined;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/products?")) {
+      if (url.includes("category=Hombre")) return jsonResponse([{ id: 91, name: "Resultado actual", category: "Hombre", description: "Actual", image_url: "/uploads/actual.png" }]);
+      return new Promise<Response>((resolve) => { resolveInitial = resolve; });
+    }
+    return jsonResponse(defaultStoreProfile);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  await waitFor(() => expect(resolveInitial).toBeDefined());
+  await user.selectOptions(screen.getByLabelText("Filtrar por categoría"), "Hombre");
+  expect(await screen.findByText("Resultado actual")).toBeInTheDocument();
+  await act(async () => {
+    resolveInitial!(jsonResponse([{ id: 92, name: "Resultado viejo", category: "Mujer", description: "Viejo", image_url: "/uploads/viejo.png" }]));
+  });
+  expect(screen.getByText("Resultado actual")).toBeInTheDocument();
+  expect(screen.queryByText("Resultado viejo")).not.toBeInTheDocument();
+});
+
+test("cover reading blocks saving and a file read failure is handled visibly", async () => {
+  const user = userEvent.setup();
+  const readerSpy = vi.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) =>
+    jsonResponse(String(input).includes("/store-profile") ? defaultStoreProfile : [])
+  ));
+  window.history.replaceState({}, "", "/admin");
+  render(<App />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Guardar perfil" })).toBeEnabled());
+  await user.upload(screen.getByLabelText("Subir foto de portada"), new File(["photo"], "cover.png", { type: "image/png" }));
+  expect(screen.getByRole("button", { name: "Leyendo portada…" })).toBeDisabled();
+  await act(async () => { (readerSpy.mock.contexts[0] as FileReader).dispatchEvent(new ProgressEvent("error")); });
+  expect(screen.getByRole("alert")).toHaveTextContent("No se pudo leer la foto de portada");
+  expect(screen.getByRole("button", { name: "Guardar perfil" })).toBeEnabled();
+  readerSpy.mockRestore();
 });
 
 test("publishes an uploaded photo with its category and freeform description", async () => {
@@ -205,7 +273,7 @@ test("admin dashboard saves contact info changes", async () => {
   vi.stubGlobal("fetch", fetchMock);
   window.history.replaceState({}, "", "/admin");
   render(<App />);
-  await screen.findByLabelText("Nombre del negocio");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Guardar perfil" })).toBeEnabled());
   await user.clear(screen.getByLabelText("Nombre del negocio"));
   await user.type(screen.getByLabelText("Nombre del negocio"), "Maria's Closet");
   await user.type(screen.getByLabelText("WhatsApp (opcional)"), "https://wa.me/message/TESTLINK");

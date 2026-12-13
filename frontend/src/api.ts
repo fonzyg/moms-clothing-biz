@@ -237,6 +237,7 @@ export async function fetchStoreProfile(admin = false): Promise<StoreProfile> {
       phone: profile.phone ?? ""
     };
   } catch {
+    if (admin) throw new Error("No se pudo cargar el perfil guardado. Inténtalo de nuevo antes de editarlo.");
     return defaultStoreProfile;
   }
 }

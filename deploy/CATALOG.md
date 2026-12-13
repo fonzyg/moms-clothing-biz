@@ -24,6 +24,8 @@ Cada publicación tiene una foto. Puedes repetir estos pasos para publicar más 
 
 El formulario **Perfil de la tienda** cambia el nombre, la descripción y la portada del sitio. **Subir foto de portada** permite elegir una imagen de tu computadora; no necesitas escribir un enlace de imagen. Después de subirla, pulsa **Guardar perfil**.
 
+Si no se puede cargar el perfil guardado, el formulario queda bloqueado para proteger tus datos. Pulsa **Reintentar cargar perfil**. La portada debe terminar de leerse antes de guardar.
+
 **Facebook (opcional)** muestra un enlace debajo del nombre de la boutique cuando guardas una dirección válida. **WhatsApp (opcional)** muestra el enlace de contacto que pegues desde WhatsApp. Ambos campos comienzan vacíos. Déjalos vacíos y guarda para ocultarlos. No necesitas cambiar GitHub ni reconstruir la web para actualizar estos enlaces.
 
 El nombre de contacto y el correo se conservan en el área privada. No aparecen en el catálogo público. Las fotos de prendas se publican desde el formulario separado **Publicar una prenda**.
@@ -38,15 +40,15 @@ En **Mis prendas**, pulsa **Editar** para cambiar el nombre, la categoría o la 
 
 También puedes adjuntar fotos en el chat para recibir ayuda con los nombres, las descripciones y las categorías. Adjuntar una foto en el chat por sí solo no la publica: hay que guardarla en la tienda desde el formulario o mediante su API de administración.
 
-## Aplicar esta actualización en el servidor
+## Actualizaciones del código
 
-En la sesión SSH del servidor:
+El despliegue automático está activo: los cambios enviados a `main` pasan las pruebas y se publican en el servidor. La computadora del propietario puede estar apagada. Las fotos, prendas y cambios del perfil se guardan directamente desde el panel; no necesitan cambiar GitHub.
+
+Solo si necesitas aplicar una actualización manual, en la sesión SSH del servidor:
 
 ```bash
 cd /opt/luna-rose
-bash scripts/deploy.sh codex/whatsapp-catalog
+bash scripts/deploy.sh main
 ```
 
 El script trae los cambios de GitHub, crea una copia de seguridad y reconstruye los servicios. Al arrancar, la actualización traduce los textos originales de ejemplo y elimina la ubicación de ejemplo. Conserva los textos que el propietario haya personalizado y mantiene los identificadores, las fotos y los registros existentes.
-
-El despliegue automático desde GitHub todavía requiere configurar sus secretos y publicar estos cambios en `main`. Hasta entonces, las actualizaciones del código se aplican con el comando anterior.

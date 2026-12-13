@@ -4,6 +4,7 @@
 - [Printable PDF](../output/pdf/luna-rose-engineering-case-study.pdf): the same report, with vector diagrams and clickable evidence/reference links.
 - [Conversational engineering walkthrough](../deploy/ENGINEERING-WALKTHROUGH.md): a simpler explanation of how the pieces fit together.
 - [Production verification](../deploy/PRODUCTION-VERIFICATION.md): recorded live upload, edit, replacement, retirement, restoration, persistence, and access checks.
+- [Final review](../deploy/FINAL-REVIEW.md): reliability corrections, fresh live/server checks, and remaining host maintenance.
 - [Owner guide in Spanish](../deploy/CATALOG.md) and [production operations guide](../deploy/README.md).
 
 The case study is a dated project record. Update the Markdown source when the architecture or verified behavior changes, then rebuild the PDF:
